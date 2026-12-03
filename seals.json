@@ -1,0 +1,17 @@
+{
+  "dc8tn3su51gc73d3rt90": {
+    "backend": "ibm_kingston",
+    "shots": 65536,
+    "slices": 4096,
+    "root": "ecbf7db8718aff362dad04add4afbd26b62fa577d166b47497ca918f5508e096",
+    "network": "mainnet",
+    "sealTx": "2TmbQQdnucvQtTFqXr4wH9qieHkZuK19BXJx5vT8GE48LKDGvqRnzkwFFZvS1ZhpsgiDbHPtnNvXMi7CYA4G7Mti",
+    "blockTime": 1796332461,
+    "sealer": "32WR6CKd6hs54MkbiJ1eFxtqnDnzRJ9XvRrC83uA9sTG",
+    "drandRound": 34509719,
+    "dryRun": false,
+    "mainPool": true,
+    "burner": "CDH6yPegicvMtzhPAAY5EYMvsBjfJ3JTuzrLGTLibmhq",
+    "mainToken": null
+  }
+}
