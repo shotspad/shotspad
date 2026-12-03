@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Launch the next pool mint on pump.fun: create_v2 with Holder Rewards and the launch memo.
+"""Launch the next pool mint on pump.fun from this server: the main token, or a devnet test coin.
+
+Public coins (Holder Rewards, paired with the main token) launch through the launchpad API
+(launch/server.cjs), signed by their launcher's wallet. This tool launches:
+  --main-token   slice 0 of the main pool (RULE.md 8): SOL-paired, creator = the burner named in the
+                 seals file, no Holder Rewards. Afterwards its mint is recorded as mainToken there.
+  devnet tests   any next slice of a devnet pool, SOL-paired, plain creator fees.
 
 The next coin of a pool always takes its lowest ready slice (RULE.md: slices in increasing order).
 Default is build + simulate only. --send sends: on devnet freely, on mainnet only with
@@ -9,8 +15,9 @@ Holder Rewards: always on for mainnet. pump.fun has it disabled on devnet, so de
 --devnet-without-holder-rewards and the coin is a plain creator-fee coin, labeled as a test.
 
 Usage:
-    .venv/bin/python launch/launch.py JOB --network mainnet --name N --symbol S --uri URI --payer-pubkey PK
-        simulate on mainnet with any funded system account as the simulated payer (nothing is signed by it)
+    .venv/bin/python launch/launch.py JOB --main-token --network mainnet --name N --symbol S --uri URI [--payer-pubkey PK]
+        simulate (a funded account can stand in as payer while the sealer is empty; nothing is signed by it)
+    .venv/bin/python launch/launch.py JOB --main-token --network mainnet --name N --symbol S --uri URI --send
     .venv/bin/python launch/launch.py JOB --network devnet --devnet-without-holder-rewards --name N --symbol S --uri URI --send
 """
 
@@ -28,6 +35,45 @@ from qp import config, db as pooldb  # noqa: E402
 import rule  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+TEST_SEALS = os.path.join(config.PRIVATE, "seals-test.json")
+SOL_QUOTES = {"11111111111111111111111111111111", "So11111111111111111111111111111111111111112"}
+
+
+def seals_path(job) -> str:
+    """Real mainnet pools are recorded in the public seals.json, every other pool in private/."""
+    return config.SEALS_PATH if job["seal_network"] == "mainnet" and not job["dry_run"] else TEST_SEALS
+
+
+def read_seals(path: str) -> dict:
+    if not os.path.exists(path):
+        return {}
+    with open(path) as fh:
+        return json.load(fh)
+
+
+def record_main_token(path: str, job_id: str, mint: str, signature: str) -> None:
+    seals = read_seals(path)
+    entry = seals.get(job_id)
+    if not entry or not entry.get("mainPool"):
+        raise SystemExit(f"{job_id} is not the main pool in {path}")
+    if entry.get("mainToken") not in (None, mint):
+        raise SystemExit(f"{path} already names main token {entry['mainToken']}")
+    entry.update(mainToken=mint, mainTokenLaunchTx=signature)
+    tmp = f"{path}.tmp"
+    with open(tmp, "w") as fh:
+        json.dump(seals, fh, indent=2)
+        fh.write("\n")
+    os.replace(tmp, path)
+
+
+def burner_pubkey(network: str) -> str:
+    from solders.keypair import Keypair
+
+    path = os.path.join(config.PRIVATE, f"burner-{network}.json")
+    if not os.path.exists(path):
+        raise SystemExit(f"no burner wallet {path}: the main pool must be sealed with seal/seal.py seal --main-pool")
+    with open(path) as fh:
+        return str(Keypair.from_bytes(bytes(json.load(fh))).pubkey())
 
 
 def launch_memo(job, k: int, n: int) -> str:
@@ -54,13 +100,16 @@ def main() -> None:
     ap.add_argument("--payer-pubkey", help="simulation only: a funded system account to simulate as payer")
     ap.add_argument("--send", action="store_true")
     ap.add_argument("--devnet-without-holder-rewards", action="store_true")
+    ap.add_argument("--main-token", action="store_true", help="launch slice 0 of the main pool (RULE.md 8)")
     ap.add_argument("--json", action="store_true", help="print the full builder result")
     args = ap.parse_args()
 
-    if args.network == "devnet" and not args.devnet_without_holder_rewards:
+    if args.main_token and args.devnet_without_holder_rewards:
+        raise SystemExit("--main-token and --devnet-without-holder-rewards do not combine")
+    if not args.main_token and args.network == "mainnet":
+        raise SystemExit("mainnet coins other than the main token launch through the launchpad (launch/server.cjs)")
+    if not args.main_token and not args.devnet_without_holder_rewards:
         raise SystemExit("Holder Rewards is disabled on devnet: pass --devnet-without-holder-rewards for a test coin")
-    if args.network == "mainnet" and args.devnet_without_holder_rewards:
-        raise SystemExit("mainnet coins are always Holder Rewards")
 
     db = pooldb.connect()
     job = pooldb.job(db, args.job_id)
@@ -73,6 +122,21 @@ def main() -> None:
             raise SystemExit("dry-run pools never launch on mainnet")
     slot = next_slot(db, args.job_id)
     k, n = slot["slice_index"], slot["counter"]
+    seals_file = seals_path(job)
+    entry = read_seals(seals_file).get(args.job_id) or {}
+    creator = None
+    if args.main_token:
+        if not entry.get("mainPool"):
+            raise SystemExit(f"{args.job_id} is not the main pool ({seals_file})")
+        if entry.get("mainToken"):
+            raise SystemExit(f"the main token is already launched: {entry['mainToken']}")
+        if k != 0:
+            raise SystemExit(f"the main token is slice 0, but the next slice is {k}")
+        creator = entry.get("burner")
+        if not creator or creator != burner_pubkey(job["seal_network"]):
+            raise SystemExit("the seals file's burner does not match private/burner wallet; refusing")
+    elif entry.get("mainPool") and k == 0:
+        raise SystemExit("slice 0 of the main pool is the main token: pass --main-token")
     entropy = rule.bits_to_entropy(json.loads(slot["bitstrings"]))
     seed = rule.seed(entropy, bytes.fromhex(job["drand_randomness"]), n)
     if rule.address(seed) != slot["mint"]:
@@ -92,8 +156,10 @@ def main() -> None:
     request = {
         "network": args.network, "rpcUrl": config.RPC[args.network], "seedHex": seed.hex(), "mint": slot["mint"],
         "name": args.name, "symbol": args.symbol, "uri": args.uri, "memo": launch_memo(job, k, n),
-        "holderReward": args.network == "mainnet", "payerPubkey": payer, "send": False,
+        "holderReward": False, "payerPubkey": payer, "send": False,
     }
+    if creator:
+        request["creator"] = creator
 
     def build(send: bool, approved_cost: int | None = None) -> dict:
         req = {**request, "send": send}
@@ -121,10 +187,13 @@ def main() -> None:
     print(f"Cost        : fee {sim['feeLamports']} lamports; total incl. rent "
           f"{cost} lamports ({cost / 1e9:.6f} SOL)" if cost is not None else "Cost        : unknown")
     curve = sim["curve"] or {}
-    holder_ok = curve.get("creator") == curve.get("holderRewardsPda") and curve.get("isHolderReward")
-    print(f"Fees        : {'Holder Rewards: creator = holder-rewards address ' + curve['holderRewardsPda'] if holder_ok else 'creator fees to ' + str(curve.get('creator')) + ' (NOT Holder Rewards)'}")
-    if args.network == "mainnet" and not holder_ok:
-        raise SystemExit("simulated curve is not Holder Rewards; refusing")
+    print(f"Fees        : creator fees to {curve.get('creator')}, quote {curve.get('quoteMint')}, "
+          f"Holder Rewards {'on' if curve.get('isHolderReward') else 'off'}")
+    if args.main_token:
+        ok = curve.get("creator") == creator and not curve.get("isHolderReward") and curve.get("quoteMint") in SOL_QUOTES
+        print(f"Main token  : {'OK: SOL-paired, creator = burner ' + creator if ok else 'MISMATCH'}")
+        if not ok:
+            raise SystemExit("simulated curve is not the main token's (burner creator, SOL, no Holder Rewards); refusing")
     if not args.send:
         print("Not sent    : simulation only")
         return
@@ -143,6 +212,9 @@ def main() -> None:
     db.execute("UPDATE slots SET status = 'launched', launch_sig = ?, launch_network = ?, launched_utc = ? "
                "WHERE job_id = ? AND slice_index = ?", (sent["signature"], args.network, pooldb.now(), args.job_id, k))
     db.commit()
+    if args.main_token:
+        record_main_token(seals_file, args.job_id, slot["mint"], sent["signature"])
+        print(f"Main token  : recorded in {seals_file} (commit it with the proof)")
     print(f"Launched    : {sent['signature']} (finalized). Publish the proof: site/build.py {args.job_id} {k}")
 
 

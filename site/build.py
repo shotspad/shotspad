@@ -100,12 +100,12 @@ def layout(title: str, body: str, root: str, description: str) -> str:
 <link rel="stylesheet" href="{root}assets/site.css"></head>
 <body><div class="wrap">
 <header class="top"><a class="wordmark" href="{root}index.html">{wordmark()}</a>
-<nav class="nav"><a href="{root}index.html#how">How it works</a><a href="{root}index.html#coins">Coins</a><a href="{root}index.html#verify">Verify</a>{gh}</nav></header>
+<nav class="nav"><a class="lime" href="{root}launch/">Launch</a><a href="{root}index.html#how">How it works</a><a href="{root}index.html#coins">Coins</a><a href="{root}index.html#verify">Verify</a>{gh}</nav></header>
 {body}
 <footer><a class="wordmark" href="{root}index.html">{wordmark()}</a>
 <p>Ordinary Solana tokens on pump.fun. The quantum part is where each mint address's randomness came from: IBM Quantum
 hardware, sealed on Solana before use, mixed with a public drand beacon.</p>
-<p>mints measured from real qubits · zero creator fees{(' · <a href="' + esc(repo) + '/blob/main/RULE.md">RULE.md</a>') if repo else ''}</p></footer>
+<p>mints measured from real qubits · creator fees to holders{(' · <a href="' + esc(repo) + '/blob/main/RULE.md">RULE.md</a>') if repo else ''}</p></footer>
 </div>
 <script>document.querySelectorAll('.copy').forEach(b=>b.onclick=()=>{{navigator.clipboard.writeText(b.parentElement.innerText.replace(/^copy\\s*/,'').trim());b.textContent='copied';setTimeout(()=>b.textContent='copy',1400)}})</script>
 </body></html>
@@ -159,8 +159,8 @@ def index_page(proofs: list[dict]) -> str:
     <p class="eyebrow lime"><span class="dot"></span>The quantum launchpad</p>
     <h1>Memecoins, measured into <span class="lime">existence.</span></h1>
     <p class="lede">Every mint address is born from real qubits: put in superposition, measured on IBM Quantum hardware,
-    sealed on Solana. Zero creator fees. Verify every launch.</p>
-    <div class="actions"><a class="btn primary" href="#coins">See the coins</a><a class="btn" href="#verify">Verify a launch</a></div>
+    sealed on Solana. Creator fees go to holders. Verify every launch.</p>
+    <div class="actions"><a class="btn primary" href="launch/">Launch a coin</a><a class="btn" href="#coins">See the coins</a><a class="btn" href="#verify">Verify</a></div>
   </div>
   {circuit(bits8, caption)}
 </div>
@@ -194,14 +194,44 @@ def index_page(proofs: list[dict]) -> str:
       beacon, then bits → seed → an address ending in <code>…{esc(rule.SUFFIX)}</code>.</p></div></div>
     <div class="step final"><span class="n">04</span><div><h3>Verify</h3><p>Run one Python script. Get <span class="match">MATCH</span>.</p></div></div>
   </div>
-  <div class="tagline"><span>Holder Rewards · zero creator fees</span><span>{esc(config.NAME)}</span></div>
+  <div class="tagline"><span>Holder Rewards · fees to holders</span><span>{esc(config.NAME)}</span></div>
 </section>
 
 <section id="coins">
   <p class="eyebrow">Launched</p>
   <h2>Coins</h2>
-  {coin_rows(proofs, "")}
+  <div id="coin-list">{coin_rows(proofs, "")}</div>
 </section>
+<script>
+// Coins launched since this page was built, straight from the launchpad.
+fetch("/api/coins").then(r => r.ok ? r.json() : null).then(d => {{
+  if (!d || !d.coins || !d.coins.length) return;
+  const e = s => String(s ?? "").replace(/[&<>"']/g, c => ({{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}})[c]);
+  const badge = d.network === "mainnet" ? '<span class="pill lime">Holder Rewards</span>' : `<span class="pill warn">${{e(d.network)}} test</span>`;
+  document.getElementById("coin-list").innerHTML = '<div class="coins">' + d.coins.map(c =>
+    `<a class="coin" href="coins/${{e(c.mint)}}/"><span class="sym">${{e(c.symbol || "?")}}</span><span class="addr">${{e(c.mint.slice(0, -4))}}<b>${{e(c.mint.slice(-4))}}</b></span>${{badge}}</a>`).join("") + "</div>";
+}}).catch(() => {{}});
+</script>
+
+<section id="burns" hidden>
+  <p class="eyebrow">Main token</p>
+  <h2>Fees in, <span class="lime">tokens burned.</span></h2>
+  <p class="lede">The main token's creator fees buy it back and burn it, automatically. Every burn is on chain.</p>
+  <div id="burn-list"></div>
+</section>
+<script>
+fetch("/api/burns").then(r => r.ok ? r.json() : null).then(d => {{
+  if (!d || !d.burns || !d.burns.length) return;
+  const e = s => String(s ?? "").replace(/[&<>"']/g, c => ({{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}})[c]);
+  const q = d.network === "mainnet" ? "" : "?cluster=" + e(d.network);
+  const sol = l => (Number(l) / 1e9).toFixed(4);
+  const tok = (raw, dec) => (Number(BigInt(raw)) / 10 ** dec).toLocaleString("en-US", {{ maximumFractionDigits: 0 }});
+  const t = d.totals;
+  document.getElementById("burn-list").innerHTML = `<p class="mono">${{sol(t.spentLamports)}} SOL spent on buybacks · ${{tok(t.tokensBurned, t.decimals)}} tokens burned</p><div class="coins">` +
+    d.burns.slice(0, 20).map(b => `<a class="coin" href="https://solscan.io/tx/${{e(b.signature)}}${{q}}" rel="noopener"><span class="sym">${{tok(b.tokens, b.decimals)}}</span><span class="addr">${{e(b.at)}}</span><span class="pill lime">burned</span></a>`).join("") + "</div>";
+  document.getElementById("burns").hidden = false;
+}}).catch(() => {{}});
+</script>
 
 <section id="verify">
   <p class="eyebrow">Don't trust, measure</p>
@@ -212,14 +242,55 @@ def index_page(proofs: list[dict]) -> str:
 </section>
 </main>"""
     return layout(f"{config.NAME} · the quantum launchpad", body, "",
-                  "Memecoins whose mint addresses are measured on IBM Quantum hardware. Zero creator fees. Verify every launch.")
+                  "Memecoins whose mint addresses are measured on IBM Quantum hardware. Creator fees go to holders. Verify every launch.")
+
+
+def launch_page() -> str:
+    body = f"""
+<main class="launch">
+<section>
+  <p class="eyebrow lime"><span class="dot"></span>Launch</p>
+  <h1>Launch a coin on a <span class="lime">quantum mint.</span></h1>
+  <p class="lede">Your coin takes the next mint address from the sealed pool: bits measured on IBM Quantum hardware, mixed
+  with a drand beacon, ending in <span class="mono lime">{esc(rule.SUFFIX)}</span>. It launches on pump.fun from your own
+  wallet, paired with the main token, with Holder Rewards: its creator fees go to its holders.</p>
+</section>
+<div class="grid2">
+<form id="form" class="card form" autocomplete="off">
+  <label>Image <span class="dim">PNG, JPEG, GIF or WebP, at most 4 MB</span>
+    <div class="drop"><input id="image" type="file" accept="image/png,image/jpeg,image/gif,image/webp" required><div id="preview"></div></div></label>
+  <div class="row2">
+    <label>Name <input id="name" maxlength="32" required placeholder="Schrodinger Cat"></label>
+    <label>Ticker <input id="symbol" maxlength="10" required placeholder="SCAT"></label>
+  </div>
+  <label>Description <span class="dim">optional</span><textarea id="description" maxlength="1000" rows="3"></textarea></label>
+  <div class="row3">
+    <label>X / Twitter <input id="twitter" type="url" placeholder="https://x.com/…"></label>
+    <label>Telegram <input id="telegram" type="url" placeholder="https://t.me/…"></label>
+    <label>Website <input id="website" type="url" placeholder="https://…"></label>
+  </div>
+  <div class="walletbar"><span class="dim">Wallet</span><div id="wallets"></div></div>
+  <button id="go" class="btn primary" type="submit" disabled>Launch</button>
+  <p id="say" class="say" role="status" aria-live="polite"></p>
+</form>
+<aside class="card">
+  <p class="eyebrow">What you get</p>
+  <ul id="facts" class="facts"><li class="dim">Loading…</li></ul>
+  <p class="note">Coins launch one at a time, so the pool's slices stay in order (RULE.md). The mint key never leaves
+  the launchpad: it signs only the transaction your wallet approved. After the launch is final, the coin's proof is
+  published and anyone can check it with <span class="mono">verify_token.py</span>.</p>
+</aside>
+</div>
+</main>
+<script src="../assets/launch.js" defer></script>"""
+    return layout(f"Launch · {config.NAME}", body, "../", "Launch a pump.fun coin on a mint address measured on IBM Quantum hardware.")
 
 
 def page(proof: dict) -> str:
     net = proof["launch"].get("network") or proof["seal"].get("network")
     mint, holder = proof["mint"], proof["fees"] == "holder-rewards"
     site = (config.PROJECT.get("siteUrl") or "").rstrip("/")
-    badges = ['<span class="pill lime">Holder Rewards · zero creator fees</span>' if holder
+    badges = ['<span class="pill lime">Holder Rewards · creator fees to holders</span>' if holder
               else f'<span class="pill warn">{esc(net)} test · creator fees (Holder Rewards is off on devnet)</span>']
     if proof["job"]["dryRun"]:
         badges.append('<span class="pill warn">simulator bits · not quantum hardware</span>')
@@ -273,7 +344,7 @@ def page(proof: dict) -> str:
 </section>
 </main>"""
     return layout(f"{proof.get('symbol') or 'Coin'} proof · {config.NAME}", body, "../../",
-                  f"Proof that {mint} was derived from IBM quantum hardware output. Zero creator fees.")
+                  f"Proof that {mint} was derived from IBM quantum hardware output. Creator fees go to holders.")
 
 
 def write(proof: dict, public: bool) -> str:
@@ -304,6 +375,9 @@ def build_index(base: str) -> None:
     proofs.sort(key=lambda p: p["launch"].get("at") or "", reverse=True)
     with open(os.path.join(site_root, "index.html"), "w") as fh:
         fh.write(index_page(proofs))
+    os.makedirs(os.path.join(site_root, "launch"), exist_ok=True)
+    with open(os.path.join(site_root, "launch", "index.html"), "w") as fh:
+        fh.write(launch_page())
 
 
 def main() -> None:

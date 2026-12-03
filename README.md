@@ -3,7 +3,8 @@
 A small open-source launchpad for Solana memecoins on pump.fun. Every coin's mint
 address is derived from IBM quantum hardware output by a rule published before the
 bits exist, so anyone can check it with a standard-library Python script. Every coin
-launches in pump.fun's Holder Rewards mode, which means zero creator fees.
+launches in pump.fun's Holder Rewards mode, paired with the main token: its creator
+fees go to its holders, never to a wallet. The main token's creator fees buy it back and burn it.
 
 The mint is an ordinary Ed25519 key and holders use ordinary wallets. The quantum part
 is where the randomness for the address came from, nothing more.

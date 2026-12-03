@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Launch · shotspad</title><meta name="description" content="Launch a pump.fun coin on a mint address measured on IBM Quantum hardware.">
+<meta property="og:title" content="Launch · shotspad"><meta property="og:description" content="Launch a pump.fun coin on a mint address measured on IBM Quantum hardware.">
+<meta property="og:image" content="https://shotspad.com/assets/og.png"><meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0a0c0f">
+<link rel="icon" type="image/png" href="../assets/favicon-32.png"><link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="preload" href="../assets/fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css"></head>
+<body><div class="wrap">
+<header class="top"><a class="wordmark" href="../index.html">shots<span>pad</span></a>
+<nav class="nav"><a class="lime" href="../launch/">Launch</a><a href="../index.html#how">How it works</a><a href="../index.html#coins">Coins</a><a href="../index.html#verify">Verify</a><a href="https://github.com/shotspad/shotspad">GitHub</a></nav></header>
+
+<main class="launch">
+<section>
+  <p class="eyebrow lime"><span class="dot"></span>Launch</p>
+  <h1>Launch a coin on a <span class="lime">quantum mint.</span></h1>
+  <p class="lede">Your coin takes the next mint address from the sealed pool: bits measured on IBM Quantum hardware, mixed
+  with a drand beacon, ending in <span class="mono lime">shot</span>. It launches on pump.fun from your own
+  wallet, paired with the main token, with Holder Rewards: its creator fees go to its holders.</p>
+</section>
+<div class="grid2">
+<form id="form" class="card form" autocomplete="off">
+  <label>Image <span class="dim">PNG, JPEG, GIF or WebP, at most 4 MB</span>
+    <div class="drop"><input id="image" type="file" accept="image/png,image/jpeg,image/gif,image/webp" required><div id="preview"></div></div></label>
+  <div class="row2">
+    <label>Name <input id="name" maxlength="32" required placeholder="Schrodinger Cat"></label>
+    <label>Ticker <input id="symbol" maxlength="10" required placeholder="SCAT"></label>
+  </div>
+  <label>Description <span class="dim">optional</span><textarea id="description" maxlength="1000" rows="3"></textarea></label>
+  <div class="row3">
+    <label>X / Twitter <input id="twitter" type="url" placeholder="https://x.com/…"></label>
+    <label>Telegram <input id="telegram" type="url" placeholder="https://t.me/…"></label>
+    <label>Website <input id="website" type="url" placeholder="https://…"></label>
+  </div>
+  <div class="walletbar"><span class="dim">Wallet</span><div id="wallets"></div></div>
+  <button id="go" class="btn primary" type="submit" disabled>Launch</button>
+  <p id="say" class="say" role="status" aria-live="polite"></p>
+</form>
+<aside class="card">
+  <p class="eyebrow">What you get</p>
+  <ul id="facts" class="facts"><li class="dim">Loading…</li></ul>
+  <p class="note">Coins launch one at a time, so the pool's slices stay in order (RULE.md). The mint key never leaves
+  the launchpad: it signs only the transaction your wallet approved. After the launch is final, the coin's proof is
+  published and anyone can check it with <span class="mono">verify_token.py</span>.</p>
+</aside>
+</div>
+</main>
+<script src="../assets/launch.js" defer></script>
+<footer><a class="wordmark" href="../index.html">shots<span>pad</span></a>
+<p>Ordinary Solana tokens on pump.fun. The quantum part is where each mint address's randomness came from: IBM Quantum
+hardware, sealed on Solana before use, mixed with a public drand beacon.</p>
+<p>mints measured from real qubits · creator fees to holders · <a href="https://github.com/shotspad/shotspad/blob/main/RULE.md">RULE.md</a></p></footer>
+</div>
+<script>document.querySelectorAll('.copy').forEach(b=>b.onclick=()=>{navigator.clipboard.writeText(b.parentElement.innerText.replace(/^copy\s*/,'').trim());b.textContent='copied';setTimeout(()=>b.textContent='copy',1400)})</script>
+</body></html>

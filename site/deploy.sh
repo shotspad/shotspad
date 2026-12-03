@@ -7,17 +7,25 @@ export VERCEL_TOKEN="${VERCEL_TOKEN:-$(cat "$ROOT/private/vercel-token")}"
 OUT="$(mktemp -d)"
 trap 'rm -rf "$OUT"' EXIT
 cp "$ROOT/site/index.html" "$OUT/"
+cp -r "$ROOT/site/launch" "$OUT/"
 cp -r "$ROOT/site/assets" "$OUT/"
 [ -d "$ROOT/site/coins" ] && cp -r "$ROOT/site/coins" "$OUT/"
 rm -rf "$OUT/assets/source"
 cat > "$OUT/vercel.json" <<'JSON'
 {
+  "rewrites": [
+    { "source": "/api/coins", "destination": "https://api.shotspad.com/api/coins" },
+    { "source": "/api/burns", "destination": "https://api.shotspad.com/api/burns" },
+    { "source": "/coins/:mint/proof.json", "destination": "https://api.shotspad.com/api/coins/:mint/proof.json" },
+    { "source": "/coins/:mint", "destination": "https://api.shotspad.com/api/coins/:mint" },
+    { "source": "/coins/:mint/", "destination": "https://api.shotspad.com/api/coins/:mint" }
+  ],
   "headers": [
     { "source": "/assets/fonts/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },
     { "source": "/(.*)", "headers": [
       { "key": "X-Content-Type-Options", "value": "nosniff" },
       { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-      { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'" }
+      { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://ipfs.io; font-src 'self'; connect-src 'self' https://api.shotspad.com; frame-ancestors 'none'" }
     ]}
   ]
 }

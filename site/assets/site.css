@@ -139,3 +139,33 @@ pre .c{color:var(--dim)}
   .gate{width:38px;height:38px}
   .shots{columns:1}
 }
+
+/* launch page */
+.launch h1{font-size:clamp(40px,5vw,68px)}
+.launch .grid2{display:grid;grid-template-columns:1.35fr .9fr;gap:28px;align-items:start}
+.form{display:flex;flex-direction:column;gap:20px}
+.form label{display:flex;flex-direction:column;gap:8px;font:500 13px/1.3 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.form label .dim{text-transform:none;letter-spacing:0}
+.form input,.form textarea{background:var(--bg);border:1px solid var(--line);border-radius:12px;color:var(--text);
+  font:400 16px/1.4 var(--sans);padding:13px 14px;text-transform:none;letter-spacing:0;outline:none}
+.form input:focus,.form textarea:focus{border-color:var(--lime)}
+.form textarea{resize:vertical}
+.row2{display:grid;grid-template-columns:1.6fr 1fr;gap:16px}
+.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.drop{display:flex;gap:16px;align-items:center}
+.drop input{flex:1}
+#preview img{width:64px;height:64px;border-radius:12px;object-fit:cover;border:1px solid var(--line)}
+.walletbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font:500 13px/1 var(--mono)}
+#wallets{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn.wallet{height:42px;padding:0 16px;background:transparent;cursor:pointer}
+.btn.wallet img{width:20px;height:20px;border-radius:5px}
+button.btn{cursor:pointer}
+button.btn:disabled{opacity:.4;cursor:not-allowed}
+.say{margin:0;min-height:1.6em;font:400 14px/1.6 var(--mono);color:var(--muted);word-break:break-word}
+.say.ok{color:var(--lime)}.say.warn{color:#ffd166}.say.err{color:#ff6b6b}
+.facts{list-style:none;margin:0 0 22px;padding:0;display:flex;flex-direction:column;gap:14px;color:var(--muted);font-size:15px}
+.facts b{display:block;font:500 12px/1.4 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+@media (max-width:860px){.launch .grid2,.row2,.row3{grid-template-columns:1fr}}
+.launch .grid2>*,.row2>*,.row3>*{min-width:0}
+.form input,.form textarea{width:100%;min-width:0;box-sizing:border-box}
+.drop input{width:auto}

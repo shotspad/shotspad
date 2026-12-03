@@ -10,8 +10,8 @@ submitted after it is published.
 The coins are ordinary Solana tokens. The mint is an ordinary Ed25519 key and
 holders use ordinary wallets. Nothing here makes a coin "quantum-proof" or
 "quantum-safe"; what it gives is a mint address derived from IBM quantum
-hardware output, verifiable by anyone, with zero creator fees for every coin
-except the main token (section 8).
+hardware output, verifiable by anyone, with every coin's creator fees paid to
+its holders, except the main token's, which buy back and burn it (section 8).
 
 ## Parameters
 
