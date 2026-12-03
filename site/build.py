@@ -17,6 +17,7 @@ import html
 import json
 import os
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -121,7 +122,7 @@ def layout(title: str, body: str, root: str, description: str) -> str:
 <link rel="stylesheet" href="{root}assets/site.css"></head>
 <body><div class="wrap">
 <header class="top"><a class="wordmark" href="{root}index.html">{wordmark()}</a>
-<nav class="nav"><a class="lime" href="{root}launch/">Launch</a><a href="{root}index.html#how">How it works</a><a href="{root}index.html#coins">Coins</a><a href="{root}index.html#verify">Verify</a>{gh}</nav></header>
+<nav class="nav"><a class="lime" href="{root}launch/">Launch</a><a href="{root}index.html#how">How it works</a><a href="{root}index.html#coins">Coins</a><a href="{root}index.html#top">Leaderboard</a><a href="{root}index.html#burns">Burns</a><a href="{root}index.html#verify">Verify</a>{gh}</nav></header>
 {body}
 <footer><a class="wordmark" href="{root}index.html">{wordmark()}</a>
 <p>Ordinary Solana tokens on pump.fun. The quantum part is where each mint address's randomness came from: IBM Quantum
@@ -173,6 +174,7 @@ def main_token_block() -> str:
         <button class="copy" type="button" data-copy="{esc(mint)}">copy</button></div>
       <p class="mt-links"><a href="https://pump.fun/coin/{esc(mint)}" rel="noopener">pump.fun</a> · <a href="coins/{esc(mint)}/">proof</a>
         · <a href="https://solscan.io/token/{esc(mint)}" rel="noopener">Solscan</a> · creator fees buy it back and burn it</p>
+      <p class="mt-live mono" id="mt-live" data-mint="{esc(mint)}"></p>
     </div>"""
 
 
@@ -262,25 +264,23 @@ fetch("/api/coins").then(r => r.ok ? r.json() : null).then(d => {{
 }}).catch(() => {{}});
 </script>
 
-<section id="burns" hidden>
-  <p class="eyebrow">Main token</p>
-  <h2>Fees in, <span class="lime">tokens burned.</span></h2>
-  <p class="lede">The main token's creator fees buy it back and burn it, automatically. Every burn is on chain.</p>
-  <div id="burn-list"></div>
+<section id="top">
+  <p class="eyebrow">Live · on chain</p>
+  <h2>Leaderboard of <span class="lime">quantum-born</span> coins.</h2>
+  <p class="lede">Ranked by market cap in SOL, read straight from each coin's pump.fun curve or pool. Holder Rewards shows
+  the SHOT each coin's creator fees have paid out to its holders.</p>
+  <div id="board"><div class="empty">Loading the leaderboard…</div></div>
 </section>
-<script>
-fetch("/api/burns").then(r => r.ok ? r.json() : null).then(d => {{
-  if (!d || !d.burns || !d.burns.length) return;
-  const e = s => String(s ?? "").replace(/[&<>"']/g, c => ({{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}})[c]);
-  const q = d.network === "mainnet" ? "" : "?cluster=" + e(d.network);
-  const sol = l => (Number(l) / 1e9).toFixed(4);
-  const tok = (raw, dec) => (Number(BigInt(raw)) / 10 ** dec).toLocaleString("en-US", {{ maximumFractionDigits: 0 }});
-  const t = d.totals;
-  document.getElementById("burn-list").innerHTML = `<p class="mono">${{sol(t.spentLamports)}} SOL spent on buybacks · ${{tok(t.tokensBurned, t.decimals)}} tokens burned</p><div class="coins">` +
-    d.burns.slice(0, 20).map(b => `<a class="coin" href="https://solscan.io/tx/${{e(b.signature)}}${{q}}" rel="noopener"><span class="sym">${{tok(b.tokens, b.decimals)}}</span><span class="addr">${{e(b.at)}}</span><span class="pill lime">burned</span></a>`).join("") + "</div>";
-  document.getElementById("burns").hidden = false;
-}}).catch(() => {{}});
-</script>
+
+<section id="burns">
+  <p class="eyebrow">Main token · buyback + burn</p>
+  <h2>Fees in, <span class="lime">tokens burned.</span></h2>
+  <p class="lede">The main token's creator fees are collected every 30 minutes, spent on buying it back, and every bought
+  token is burned. Only collected fees are spent. Every step below is a Solana transaction you can check.</p>
+  <div class="stats" id="burn-stats"></div>
+  <div id="burn-list"><div class="empty">Loading the burn log…</div></div>
+</section>
+<script src="assets/live.js"></script>
 
 <section id="verify">
   <p class="eyebrow">Don't trust, measure</p>
@@ -363,6 +363,20 @@ def page(proof: dict) -> str:
                            + "; its creator fees buy it back and burn it") if main else esc(proof["fees"])),
     ]
     table = "".join(f"<tr><td>{k}</td><td class=v>{v}</td></tr>" for k, v in rows)
+    sealed = proof["seal"].get("blockTime")
+    sealed_txt = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(sealed)) if sealed else "?"
+    qrows = [
+        ("Machine", ("simulator (dry run)" if proof["job"]["dryRun"] else "IBM Quantum " + esc(proof["job"]["backend"]))),
+        ("Qubits × shots", "16 × 16 = 256 bits for this coin"),
+        ("Pool", f'{proof["pool"]["slices"]} coins from {proof["job"]["shots"]:,} shots · this is #{proof["slice"]}'),
+        ("Sealed", f'{sealed_txt}, before anything was derived'),
+        ("drand round", f'<a href="{drand_url}">{proof["drand"]["round"]}</a>'),
+        ("Tries to …" + esc(rule.SUFFIX), f'{int(proof["counter"]) + 1:,} <span class=dim>(n = {esc(proof["counter"])})</span>'),
+    ]
+    quantum = "".join(f"<tr><td>{k}</td><td class=v>{v}</td></tr>" for k, v in qrows)
+    live_fee_rows = ('<tr><td>Buyback + burn</td><td class="v" id="lc-burn">…</td></tr>' if main
+                     else '<tr><td>Holder Rewards paid</td><td class="v" id="lc-paid">…</td></tr>'
+                          '<tr><td>Waiting for holders</td><td class="v" id="lc-wait">…</td></tr>' if holder else "")
     body = f"""
 <main>
 <div class="proof-head">
@@ -372,6 +386,18 @@ def page(proof: dict) -> str:
   <p class="mint">{mint_html(mint)}</p>
   <div class="badges">{''.join(badges)}</div>
 </div>
+
+<section style="padding-top:64px">
+  <div class="grid2">
+    <div class="card"><h3>Quantum stats</h3><table class="rec">{quantum}</table></div>
+    <div class="card" id="live-coin" data-mint="{esc(mint)}" data-fees="{esc(proof['fees'])}"><h3>Live</h3>
+      <table class="rec"><tr><td>Market cap</td><td class="v" id="lc-mcap">…</td></tr>
+      <tr><td>Curve</td><td class="v" id="lc-curve">…</td></tr>
+      {live_fee_rows}</table>
+      <p class="note">Read on chain by the launchpad, refreshed every minute.</p></div>
+  </div>
+</section>
+<script src="../../assets/live.js"></script>
 
 <section style="padding-top:64px">
   <div class="grid2">

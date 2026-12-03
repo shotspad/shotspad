@@ -29,6 +29,7 @@ const {
 const { OnlinePumpSdk } = require("@pump-fun/pump-sdk");
 const bs58mod = require("bs58");
 const lib = require("./lib.cjs");
+const { createMarket } = require("./market.cjs");
 
 const bs58 = bs58mod.default || bs58mod;
 const ROOT = path.resolve(__dirname, "..");
@@ -110,6 +111,13 @@ class HttpError extends Error {
 
 function log(...args) {
   console.log(nowIso(), ...args);
+}
+
+// Leaderboard and Holder Rewards figures (market.cjs); errors are logged without any URL (the RPC URL holds a key).
+const market = createMarket({ connection, sdk, db, log: (m) => log(String(m).replace(/https?:\/\/\S+/g, "<url>")) });
+function mainTokenMint() {
+  const main = Object.values(readSeals()).find((s) => s.mainPool && s.network === cfg.network && s.mainToken);
+  return main ? main.mainToken : null;
 }
 
 // ---------- seals: the pool, its sealer and the main token ----------
@@ -567,7 +575,11 @@ function burnList() {
     tokensBurned: String(steps.filter((b) => b.step === "burn").reduce((t, b) => t + int(b.tokens), 0n)),
     decimals: burns[0] ? burns[0].decimals : 6,
   };
-  return { network: cfg.network, burns: burns.slice(0, 200), totals };
+  const recent = steps.slice(-60).reverse().map((b) => ({
+    at: b.at, step: b.step, signature: b.signature,
+    ...(b.step === "burn" ? { tokens: String(int(b.tokens)), decimals: Number(b.decimals) || 6 } : { lamports: String(int(b.lamports)) }),
+  }));
+  return { network: cfg.network, burns: burns.slice(0, 200), steps: recent, totals };
 }
 
 function serveCoinFile(res, mint, file) {
@@ -631,6 +643,7 @@ const server = http.createServer(async (req, res) => {
       if (p === "/config") return sendJson(res, 200, publicConfig());
       if (p === "/coins") return sendJson(res, 200, { network: cfg.network, coins: coinList() });
       if (p === "/burns") return sendJson(res, 200, burnList());
+      if (p === "/market") return sendJson(res, 200, await market({ coins: coinList(), mainToken: mainTokenMint() }));
       let m = p.match(/^\/launch\/([0-9a-f-]{36})$/);
       if (m) return sendJson(res, 200, status(m[1]));
       m = p.match(/^\/coins\/([^/]+)\/proof\.json$/);

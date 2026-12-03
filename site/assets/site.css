@@ -178,3 +178,28 @@ button.btn:disabled{opacity:.4;cursor:not-allowed}
 .launch .grid2>*,.row2>*,.row3>*{min-width:0}
 .form input,.form textarea{width:100%;min-width:0;box-sizing:border-box}
 .drop input{width:auto}
+
+/* live: leaderboard, burn tracker, coin live card */
+.mt-live{margin:8px 0 0;font-size:13px;color:var(--lime);min-height:1em}
+.board{display:grid;gap:10px}
+.lb{display:grid;grid-template-columns:40px 110px 130px 1fr auto;gap:20px;align-items:center;background:var(--card);
+  border:1px solid var(--line-soft);border-radius:16px;padding:16px 22px;text-decoration:none;font:400 14px/1.4 var(--mono)}
+.lb:hover{border-color:var(--lime)}
+.lb .rank{color:var(--dim)}
+.lb .sym{font:700 18px/1 var(--sans)}
+.lb .fe{text-align:right;color:var(--muted)}
+.bar{display:inline-block;width:120px;height:8px;border-radius:99px;background:var(--line);vertical-align:middle;overflow:hidden;margin-right:8px}
+.bar i{display:block;height:100%;background:var(--lime)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:28px 0 16px}
+.tile{background:var(--card);border:1px solid var(--line-soft);border-radius:16px;padding:18px 20px}
+.tile b{display:block;font:700 26px/1.1 var(--sans);color:var(--lime);overflow-wrap:anywhere}
+.tile span{font:400 12px/1.4 var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.1em}
+.steps-log{display:grid;gap:8px}
+.steps-log a{display:flex;justify-content:space-between;gap:16px;background:var(--card);border:1px solid var(--line-soft);
+  border-radius:12px;padding:12px 18px;text-decoration:none;font:400 14px/1.4 var(--mono)}
+.steps-log a:hover{border-color:var(--lime)}
+@media (max-width:760px){
+  .lb{grid-template-columns:28px 1fr auto;gap:10px}
+  .lb .cv,.lb .fe{grid-column:2 / -1;text-align:left}
+  .stats{grid-template-columns:repeat(2,1fr)}
+}

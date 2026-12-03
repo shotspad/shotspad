@@ -16,6 +16,7 @@ cat > "$OUT/vercel.json" <<'JSON'
   "rewrites": [
     { "source": "/api/coins", "destination": "https://api.shotspad.com/api/coins" },
     { "source": "/api/burns", "destination": "https://api.shotspad.com/api/burns" },
+    { "source": "/api/market", "destination": "https://api.shotspad.com/api/market" },
     { "source": "/coins/:mint/proof.json", "destination": "https://api.shotspad.com/api/coins/:mint/proof.json" },
     { "source": "/coins/:mint", "destination": "https://api.shotspad.com/api/coins/:mint" },
     { "source": "/coins/:mint/", "destination": "https://api.shotspad.com/api/coins/:mint" }
