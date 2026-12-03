@@ -9,7 +9,8 @@ The mint is an ordinary Ed25519 key and holders use ordinary wallets. The quantu
 is where the randomness for the address came from, nothing more.
 
 - The rule: [RULE.md](RULE.md)
-- Status: milestone 1 (repository and rule). Nothing has run on IBM hardware yet.
+- Status: pipeline built and tested offline; nothing has run on IBM hardware and nothing has been sent on mainnet.
+- Reviewers: [docs/AUDITORS.md](docs/AUDITORS.md)
 
 ## Layout
 
