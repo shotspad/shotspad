@@ -3,8 +3,9 @@
 // Reads one JSON request on stdin (it carries the mint seed: never pass it on the command line, never log it):
 //   { network, rpcUrl, seedHex, mint, name, symbol, uri, memo, holderReward,
 //     launcherSecret?: number[64], payerPubkey?: string, send: boolean }
-// Writes one JSON result on stdout. Without launcherSecret it can only simulate (payerPubkey pays in simulation,
-// signatures are not verified there). The mint keypair always signs.
+// Writes one JSON result on stdout. Simulation is signed by the mint keypair only, so nothing broadcastable ever
+// leaves this process before a send is approved. Sending needs launcherSecret, and on mainnet also
+// QP_ALLOW_MAINNET=1 and approvedCostLamports at least the cost simulated in this same run.
 "use strict";
 const {
   ComputeBudgetProgram, Connection, Keypair, PublicKey, TransactionInstruction, TransactionMessage,
@@ -28,9 +29,12 @@ async function main() {
   const connection = new Connection(req.rpcUrl, "confirmed");
   const mintKeypair = Keypair.fromSeed(Buffer.from(req.seedHex, "hex"));
   if (mintKeypair.publicKey.toBase58() !== req.mint) throw new Error("seed does not give the expected mint");
-  const launcher = req.launcherSecret ? Keypair.fromSecretKey(Uint8Array.from(req.launcherSecret)) : null;
-  if (!launcher && req.send) throw new Error("sending needs the launcher wallet");
+  const launcher = req.send && req.launcherSecret ? Keypair.fromSecretKey(Uint8Array.from(req.launcherSecret)) : null;
+  if (req.send && !launcher) throw new Error("sending needs the launcher wallet");
   const payer = launcher ? launcher.publicKey : new PublicKey(req.payerPubkey);
+  if (req.send && req.network === "mainnet" && process.env.QP_ALLOW_MAINNET !== "1") {
+    throw new Error("mainnet send refused: QP_ALLOW_MAINNET is not set");
+  }
 
   const global = await new OnlinePumpSdk(connection).fetchGlobal();
   if (req.holderReward && !global.isHolderRewardEnabled) {
@@ -46,13 +50,13 @@ async function main() {
   const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
   const message = new TransactionMessage({ payerKey: payer, recentBlockhash: blockhash, instructions }).compileToV0Message();
   const tx = new VersionedTransaction(message);
-  tx.sign(launcher ? [launcher, mintKeypair] : [mintKeypair]);
+  tx.sign([mintKeypair]); // the payer signs only after the simulation, and only when sending
 
   const curve = bondingCurvePda(mintKeypair.publicKey);
   const before = await connection.getBalance(payer, "confirmed");
   const fee = (await connection.getFeeForMessage(message, "confirmed")).value;
   const sim = await connection.simulateTransaction(tx, {
-    sigVerify: false, replaceRecentBlockhash: !launcher, commitment: "confirmed",
+    sigVerify: false, replaceRecentBlockhash: false, commitment: "confirmed",
     accounts: { encoding: "base64", addresses: [payer.toBase58(), curve.toBase58()] },
   });
   const [payerAfter, curveAfter] = sim.value.accounts || [];
@@ -76,6 +80,11 @@ async function main() {
     txBytes: tx.serialize().length,
   };
   if (req.send && !sim.value.err) {
+    if (req.network === "mainnet" && !(Number.isInteger(req.approvedCostLamports) && result.costLamports !== null
+        && result.costLamports <= req.approvedCostLamports)) {
+      throw new Error(`mainnet send refused: simulated cost ${result.costLamports} exceeds the approved ${req.approvedCostLamports}`);
+    }
+    tx.sign([launcher, mintKeypair]);
     const signature = await connection.sendRawTransaction(tx.serialize(), { skipPreflight: true, maxRetries: 5 });
     const status = await connection.confirmTransaction({ signature, blockhash, lastValidBlockHeight }, "finalized");
     result.signature = signature;

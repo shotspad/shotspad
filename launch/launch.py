@@ -78,22 +78,28 @@ def main() -> None:
     if rule.address(seed) != slot["mint"]:
         raise SystemExit("stored mint does not match the rule; refusing")
 
-    launcher = None
+    launcher, payer = None, args.payer_pubkey
     wallet = os.path.join(config.PRIVATE, f"sealer-{args.network}.json")
-    if args.send or not args.payer_pubkey:
+    if args.send or not payer:
         if not os.path.exists(wallet):
             raise SystemExit(f"no {args.network} wallet: seal/seal.py wallet --network {args.network}")
         with open(wallet) as fh:
             launcher = json.load(fh)
+        from solders.keypair import Keypair
+        payer = str(Keypair.from_bytes(bytes(launcher)).pubkey())
+    if args.send and payer != args.payer_pubkey and args.payer_pubkey:
+        raise SystemExit("--payer-pubkey is for simulation only; a send is paid by the launcher wallet")
     request = {
         "network": args.network, "rpcUrl": config.RPC[args.network], "seedHex": seed.hex(), "mint": slot["mint"],
         "name": args.name, "symbol": args.symbol, "uri": args.uri, "memo": launch_memo(job, k, n),
-        "holderReward": args.network == "mainnet", "launcherSecret": launcher,
-        "payerPubkey": args.payer_pubkey, "send": False,
+        "holderReward": args.network == "mainnet", "payerPubkey": payer, "send": False,
     }
 
-    def build(send: bool) -> dict:
-        proc = subprocess.run(["node", os.path.join(HERE, "build.cjs")], input=json.dumps({**request, "send": send}),
+    def build(send: bool, approved_cost: int | None = None) -> dict:
+        req = {**request, "send": send}
+        if send:  # the secret goes to the builder only for an approved send
+            req.update(launcherSecret=launcher, approvedCostLamports=approved_cost)
+        proc = subprocess.run(["node", os.path.join(HERE, "build.cjs")], input=json.dumps(req),
                               capture_output=True, text=True, cwd=HERE, timeout=300)
         out = json.loads(proc.stdout or "{}")
         if "fatal" in out or proc.returncode:
@@ -131,7 +137,7 @@ def main() -> None:
     db.execute("UPDATE slots SET status = 'reserved', name = ?, symbol = ?, uri = ? WHERE job_id = ? AND slice_index = ? "
                "AND status = 'ready'", (args.name, args.symbol, args.uri, args.job_id, k))
     db.commit()
-    sent = build(True)
+    sent = build(True, cost)
     if not sent.get("signature") or sent.get("sendErr"):
         raise SystemExit(f"not landed: {sent.get('sendErr')} {sent.get('signature')} (slice {k} stays reserved; check it)")
     db.execute("UPDATE slots SET status = 'launched', launch_sig = ?, launch_network = ?, launched_utc = ? "

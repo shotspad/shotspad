@@ -86,7 +86,11 @@ address.
   so creator fees go to holders and never to the launcher or the launchpad. The
   verifier checks this on chain.
 - The launch transaction carries a memo with the job ID, `k`, `R`, `n` and the
-  pool root (the **launch memo**).
+  pool root (the **launch memo**), in the same transaction as pump.fun's
+  `create_v2` for the mint.
+- The submit memo, the seal memo and every launch transaction of a pool are
+  signed by one wallet, the **sealer** named in `seals.json`. Its history is the
+  public record of which slices were used, and in which order.
 - A coin's slice and Merkle path are published only after its create
   transaction is confirmed. Unused slices stay private, because each one is a
   future mint's private key.

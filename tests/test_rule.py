@@ -252,6 +252,55 @@ class OfflineVerifier(unittest.TestCase):
         self.assertIn("Smallest n  : FAIL", out)
 
 
+class FastKeygen(unittest.TestCase):
+    def test_matches_rfc8032(self):
+        for i in range(40):
+            secret = hashlib.sha256(b"fast" + bytes([i])).digest()
+            self.assertEqual(rule.fast_secret_to_public(secret), rule.secret_to_public(secret))
+
+    def test_first_suffix_hit(self):
+        saved, rule.SUFFIX = rule.SUFFIX, "1"
+        try:
+            e, d = bytes(32), b"\x07" * 32
+            expected = next(n for n in range(10**5) if rule.address(rule.seed(e, d, n)).endswith("1"))
+            self.assertEqual(rule.first_suffix_hit(e, d, 0, expected + 1), expected)
+            self.assertIsNone(rule.first_suffix_hit(e, d, 0, expected))
+        finally:
+            rule.SUFFIX = saved
+
+
+class LaunchChecks(unittest.TestCase):
+    MINT = "4zvwRjXUKGfvwnParsHAS3HuSVzV5cA4McphgmoCtajS"
+
+    def tx(self, program, data, accounts):
+        return {"transaction": {"message": {"instructions": [
+            {"programId": program, "data": rule.b58encode(data), "accounts": accounts}]}}}
+
+    def test_create_v2_detected(self):
+        good = self.tx(rule.PUMP_PROGRAM_ID, verify_token.CREATE_V2_DISCRIMINATOR + b"rest", [self.MINT, "x"])
+        self.assertTrue(verify_token.has_create_v2(good, self.MINT))
+        for bad in (self.tx("11111111111111111111111111111111", verify_token.CREATE_V2_DISCRIMINATOR, [self.MINT]),
+                    self.tx(rule.PUMP_PROGRAM_ID, bytes(8), [self.MINT]),
+                    self.tx(rule.PUMP_PROGRAM_ID, verify_token.CREATE_V2_DISCRIMINATOR, ["other", self.MINT])):
+            self.assertFalse(verify_token.has_create_v2(bad, self.MINT))
+
+    def test_launch_order_from_history(self):
+        def entry(sig, slot, memo, err=None):
+            return {"signature": sig, "slot": slot, "memo": memo, "err": err}
+        L = "[90] x/rule-v1 launch job=J slice={} round=1 n=1 root=r"
+        history = [  # newest first, as getSignaturesForAddress returns it
+            entry("c", 30, L.format(2)), entry("bad", 25, L.format(2), err={"x": 1}),
+            entry("b", 20, L.format(1)), entry("other", 15, "[50] x/rule-v1 launch job=K slice=0"),
+            entry("a", 10, L.format(0)), entry("SEAL", 5, "[60] x/rule-v1 seal job=J"),
+        ]
+
+        class FakeChain:
+            def call(self, method, params):
+                return history
+
+        self.assertEqual(verify_token.launch_order(FakeChain(), "S", "J", "SEAL"), [(0, "a"), (1, "b"), (2, "c")])
+
+
 class MemoParsing(unittest.TestCase):
     def test_parse(self):
         m = verify_token.parse_memo("quantumpad/rule-v1 launch job=abc slice=4 round=9 n=12 root=ff")

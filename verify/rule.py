@@ -260,3 +260,44 @@ def holder_rewards_pda(mint: str) -> str:
 
 def bonding_curve_pda(mint: str) -> str:
     return find_program_address([b"bonding-curve", b58decode(mint)], PUMP_PROGRAM_ID)
+
+
+# --- Fast fixed-base key generation for the full counter search (verifier --full) ---------
+# Same math as secret_to_public above, with G's multiples precomputed per byte: table[i][j] = j * 256^i * G,
+# so a * G is 32 point additions. Tests compare it with the RFC 8032 code; the verifier also re-derives
+# every hit and the claimed mint with the RFC code.
+
+_TABLE = None
+
+
+def _table():
+    global _TABLE
+    if _TABLE is None:
+        rows, base = [], G
+        for _ in range(32):
+            row, acc = [(0, 1, 1, 0)], (0, 1, 1, 0)
+            for _ in range(255):
+                acc = point_add(acc, base)
+                row.append(acc)
+            rows.append(row)
+            base = point_add(acc, base)  # 256 * base
+        _TABLE = rows
+    return _TABLE
+
+
+def fast_secret_to_public(secret: bytes) -> bytes:
+    a, _ = secret_expand(secret)
+    table, Q = _table(), (0, 1, 1, 0)
+    for i, byte in enumerate(a.to_bytes(32, "little")):
+        if byte:
+            Q = point_add(Q, table[i][byte])
+    return point_compress(Q)
+
+
+def first_suffix_hit(entropy: bytes, drand: bytes, start: int, stop: int) -> int | None:
+    """Smallest n in [start, stop) whose address ends in SUFFIX, by the fast path, or None."""
+    prefix = entropy + drand
+    for n in range(start, stop):
+        if b58encode(fast_secret_to_public(hashlib.sha256(prefix + n.to_bytes(8, "big")).digest())).endswith(SUFFIX):
+            return n
+    return None

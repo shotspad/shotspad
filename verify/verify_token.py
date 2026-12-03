@@ -7,16 +7,18 @@ Offline, from the proof alone:
   3. drand   : R is the round the rule picks from the seal's block time, and randomness = SHA-256(signature)
 
 Online (skipped with --offline), from Solana and drand:
-  4. the seal transaction exists, succeeded, was signed by the sealer in seals.json, and its memo names the root
+  4. the submit memo names the job and its blockhash before the seal; the seal transaction succeeded, was
+     signed by the sealer in seals.json, and its memo names the root
   5. drand serves the same randomness for round R
-  6. the launch transaction succeeded, was signed by the mint, comes after round R, and its memo names
-     the job, slice, round, counter and root
+  6. the launch transaction succeeded, holds pump.fun's create_v2 for this mint, was signed by the mint and
+     the sealer, comes after round R, and its memo names the job, slice, round, counter and root
+  6b. slice order: in the sealer's history, this pool's launches use slices 0, 1, 2, ... once each, in order
   7. the coin's pump.fun bonding curve has the holder-rewards program address as creator and
      is_holder_reward set: creator fees go to holders, never to a wallet
 
 Not checked here:
   - the drand BLS signature (check the round at https://api.drand.sh/<chain>/public/<R>, or with drand's client)
-  - that n is the smallest counter: add --full (pure Python, slow) or re-run derive/grind.py
+  - that n is the smallest counter, unless --full (all cores, standard library; minutes per coin)
   - that the bits came from IBM hardware: see the IBM job ID in the proof and docs/AUDITORS.md
 
 Usage:
@@ -28,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import multiprocessing
 import json
 import os
 import sys
@@ -42,6 +45,7 @@ DRAND_URLS = ("https://api.drand.sh", "https://drand.cloudflare.com")
 RPC_DEFAULT = {"mainnet": "https://api.mainnet-beta.solana.com", "devnet": "https://api.devnet.solana.com"}
 BONDING_CURVE_DISCRIMINATOR = bytes([23, 183, 248, 55, 96, 216, 172, 96])
 CREATOR_OFFSET, HOLDER_REWARD_OFFSET = 49, 124  # BondingCurve layout, pump IDL (SDK 4.3.1)
+CREATE_V2_DISCRIMINATOR = bytes([214, 144, 76, 236, 95, 139, 49, 180])  # its account 0 is the mint
 
 
 def fetch_json(url: str, body: dict | None = None):
@@ -108,13 +112,55 @@ class Report:
         return ok
 
 
+def _scan(task):
+    suffix, entropy, drand, start, stop = task
+    rule.SUFFIX = suffix  # worker processes may not inherit a changed value
+    return rule.first_suffix_hit(entropy, drand, start, stop)
+
+
 def counter_is_minimal(entropy: bytes, drand: bytes, counter: int) -> bool:
-    for n in range(counter):
-        if n and n % 100_000 == 0:
-            print(f"  ... {n:,} of {counter:,}", file=sys.stderr)
-        if rule.has_suffix(rule.address(rule.seed(entropy, drand, n))):
-            return False
+    """No n below the counter gives an address ending in SUFFIX (fast path on all cores; hits re-checked by RFC code)."""
+    chunk = 20_000
+    tasks = [(rule.SUFFIX, entropy, drand, s, min(s + chunk, counter)) for s in range(0, counter, chunk)]
+    if not tasks:
+        return True
+    with multiprocessing.Pool() as pool:
+        for i, hit in enumerate(pool.imap(_scan, tasks)):
+            if hit is not None and rule.has_suffix(rule.address(rule.seed(entropy, drand, hit))):
+                pool.terminate()
+                return False
+            if i % 50 == 49:
+                print(f"  ... {min((i + 1) * chunk, counter):,} of {counter:,}", file=sys.stderr)
     return True
+
+
+def has_create_v2(tx: dict, mint: str) -> bool:
+    for ix in tx["transaction"]["message"]["instructions"]:
+        if ix.get("programId") == rule.PUMP_PROGRAM_ID and isinstance(ix.get("data"), str):
+            data = rule.b58decode(ix["data"]) if ix["data"] else b""
+            if data[:8] == CREATE_V2_DISCRIMINATOR and ix.get("accounts", [None])[0] == mint:
+                return True
+    return False
+
+
+def launch_order(chain: "Chain", sealer: str, job_id: str, seal_sig: str) -> list[tuple[int, str]]:
+    """(slice, signature) of every successful launch memo for this job signed by the sealer, oldest first."""
+    found, before = [], None
+    while True:
+        opts = {"limit": 1000, "commitment": "finalized"}
+        if before:
+            opts["before"] = before
+        page = chain.call("getSignaturesForAddress", [sealer, opts])
+        for entry in page:
+            if entry["signature"] == seal_sig:
+                # newest first within a page: (slot, -position) puts the oldest first
+                return [(k, s) for k, s, _ in sorted(found, key=lambda e: e[2])]
+            memo = parse_memo(entry.get("memo") or "")
+            if entry.get("err") is None and memo["_kind"] == "launch" and memo.get("job") == job_id:
+                found.append((int(memo["slice"]), entry["signature"], (entry["slot"], -len(found))))
+        if len(page) < 1000:
+            raise RuntimeError("seal transaction not found in the sealer's history")
+        before = page[-1]["signature"]
 
 
 def main(argv: list[str]) -> int:
@@ -172,17 +218,29 @@ def main(argv: list[str]) -> int:
         r.line("Online", "skipped (--offline): seal, drand, launch and Holder Rewards not checked on chain")
     else:
         chain = Chain(args.rpc or RPC_DEFAULT[network])
-        # 4. seal transaction
+        # 4. submit memo and seal transaction
+        sealer = seals.get("sealer") if seals else None
         st = chain.tx(seal["signature"])
         if st is None:
             r.check("Seal tx", False, f"{seal['signature']} not found (finalized) on {network}")
         else:
             memo = next((parse_memo(m) for m in tx_memos(st) if parse_memo(m)["_kind"] == "seal"), {})
-            sealer = seals.get("sealer") if seals else None
             r.check("Seal tx", st["meta"]["err"] is None and st["blockTime"] == int(seal["blockTime"])
                     and memo.get("job") == job["id"] and memo.get("root") == root
                     and memo.get("slices") == str(pool["slices"]) and (sealer is None or sealer in tx_signers(st)),
                     f"block time {st['blockTime']}, memo root {memo.get('root')}, sealer {sealer or 'not listed'}")
+        if job.get("dryRun"):
+            r.line("Submit memo", "none for a dry-run pool")
+        elif not job.get("submitMemo"):
+            r.check("Submit memo", False, "the proof names no submit memo")
+        else:
+            sm = chain.tx(job["submitMemo"])
+            memo = next((parse_memo(m) for m in tx_memos(sm) if parse_memo(m)["_kind"] == "submit"), {}) if sm else {}
+            r.check("Submit memo", sm is not None and sm["meta"]["err"] is None and memo.get("job") == job["id"]
+                    and memo.get("blockhash") == job.get("blockhash") and sm["blockTime"] <= int(seal["blockTime"])
+                    and (sealer is None or sealer in tx_signers(sm)),
+                    f"job {memo.get('job')}, blockhash {memo.get('blockhash')}, before the seal"
+                    if sm else f"{job['submitMemo']} not found (finalized) on {network}")
         # 5. drand from its relays
         served = None
         for base in DRAND_URLS:
@@ -201,11 +259,24 @@ def main(argv: list[str]) -> int:
             lt = chain.tx(launch["signature"])
             memo = next((parse_memo(m) for m in tx_memos(lt) if parse_memo(m)["_kind"] == "launch"), {}) if lt else {}
             r.check("Launch tx", lt is not None and lt["meta"]["err"] is None and proof["mint"] in tx_signers(lt)
+                    and has_create_v2(lt, proof["mint"]) and (sealer is None or sealer in tx_signers(lt))
                     and lt["blockTime"] >= rule.drand_round_time(R)
                     and memo.get("job") == job["id"] and memo.get("slice") == str(k) and memo.get("round") == str(R)
                     and memo.get("n") == str(n) and memo.get("root") == root,
-                    f"{launch['signature'][:16]}…, signed by the mint, after round {R}, memo matches"
+                    f"{launch['signature'][:16]}…: create_v2 of this mint, signed by mint and sealer, after round {R}, memo matches"
                     if lt else f"{launch['signature']} not found (finalized) on {network}")
+            if sealer:
+                try:
+                    order = launch_order(chain, sealer, job["id"], seal["signature"])
+                    slices_used = [s for s, _ in order]
+                    ok = (slices_used[:k + 1] == list(range(k + 1)) and len(set(slices_used)) == len(slices_used)
+                          and order[k][1] == launch["signature"])
+                    r.check("Slice order", ok, f"launches of this pool use slices {slices_used[:8]}"
+                            f"{'…' if len(slices_used) > 8 else ''} in order; this coin is launch #{k}")
+                except Exception as exc:
+                    r.check("Slice order", False, f"could not read the sealer's history: {exc}")
+            else:
+                r.check("Slice order", False, "seals.json names no sealer")
         # 7. Holder Rewards on the bonding curve
         curve = chain.account(rule.bonding_curve_pda(proof["mint"]))
         pda = rule.holder_rewards_pda(proof["mint"])
@@ -222,6 +293,8 @@ def main(argv: list[str]) -> int:
         return 1
     print(f"RESULT      : MATCH (mint from slice {k} of the sealed pool and drand round {R}"
           f"{'' if args.offline else ', Holder Rewards on chain'})")
+    if not args.full:
+        print("NOT CHECKED : that n is the smallest counter. Run again with --full (minutes, all cores).")
     return 0
 
 
