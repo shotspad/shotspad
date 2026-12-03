@@ -1,5 +1,7 @@
 {
   "name": "quantumpad",
   "ruleVersion": 1,
-  "suffix": "shot"
+  "suffix": "shot",
+  "repoUrl": null,
+  "siteUrl": null
 }
