@@ -153,12 +153,9 @@ function launchMemo(job, k, n) {
 }
 
 // ---------- reservations ----------
-function expireStale() {
-  run("UPDATE launch_requests SET status = 'expired', updated_utc = ? WHERE status = 'prepared' AND expires_ms < ?", nowIso(), Date.now());
-}
-
+// A prepared request holds the reservation until its blockhash can no longer land; settle() then looks
+// on chain whether the launcher broadcast it without /launch/submit, and only then frees the slice.
 function activeReservation() {
-  expireStale();
   return one("SELECT id, status, expires_ms FROM launch_requests WHERE status IN ('prepared', 'sending') ORDER BY created_utc LIMIT 1");
 }
 
@@ -291,6 +288,11 @@ async function prepare(body, ip) {
     }
     const after = sim.value.accounts?.[0]?.lamports;
     const costLamports = after == null ? null : before - after;
+    // Mint and sealer sign before the wallet sees it: wallets (Phantom mobile) rewrite a transaction nobody
+    // else signed yet (extra guard / priority-fee instructions), and a rewritten message is refused at submit.
+    // Without the launcher's signature as fee payer it cannot land, and it can only create this coin. A
+    // launcher may still broadcast it without /launch/submit: settle() finds such landings on chain.
+    unsigned.sign([mint, sealer]);
 
     const id = crypto.randomUUID();
     tx(() => {
@@ -372,7 +374,7 @@ async function settle() {
   if (settling) return;
   settling = true;
   try {
-    expireStale();
+    await settlePrepared();
     const rows = db.prepare("SELECT * FROM launch_requests WHERE status = 'sending'").all();
     if (!rows.length) return;
     const statuses = (await connection.getSignatureStatuses(rows.map((r) => r.signature), { searchTransactionHistory: true })).value;
@@ -406,11 +408,28 @@ async function settle() {
   }
 }
 
+async function settlePrepared() {
+  const rows = db.prepare("SELECT * FROM launch_requests WHERE status = 'prepared'").all();
+  if (!rows.length) return;
+  const height = await connection.getBlockHeight("confirmed");
+  for (const r of rows) {
+    if (height <= r.last_valid + 10) continue;
+    const sigs = await connection.getSignaturesForAddress(new PublicKey(r.mint), { limit: 20 }, "finalized");
+    const create = sigs.filter((x) => !x.err).pop(); // oldest successful: the create
+    if (create) {
+      log("landed without submit", r.id, create.signature);
+      await landed({ ...r, signature: create.signature });
+    } else if (!(await connection.getAccountInfo(new PublicKey(r.mint), "confirmed"))) {
+      run("UPDATE launch_requests SET status = 'expired', updated_utc = ? WHERE id = ? AND status = 'prepared'", nowIso(), r.id);
+    }
+  }
+}
+
 async function landed(r) {
   tx(() => {
     run("UPDATE slots SET status = 'launched', launch_sig = ?, launch_network = ?, launched_utc = ? WHERE job_id = ? AND slice_index = ?",
       r.signature, r.network, nowIso(), r.job_id, r.slice_index);
-    run("UPDATE launch_requests SET status = 'launched', updated_utc = ? WHERE id = ?", nowIso(), r.id);
+    run("UPDATE launch_requests SET status = 'launched', signature = ?, updated_utc = ? WHERE id = ?", r.signature, nowIso(), r.id);
   });
   log("launched", r.id, `slice ${r.slice_index}`, r.mint, r.signature);
   publish(r.job_id, r.slice_index);
