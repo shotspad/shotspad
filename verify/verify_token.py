@@ -157,7 +157,13 @@ def launch_order(chain: "Chain", sealer: str, job_id: str, seal_sig: str) -> lis
                 return [(k, s) for k, s, _ in sorted(found, key=lambda e: e[2])]
             memo = parse_memo(entry.get("memo") or "")
             if entry.get("err") is None and memo["_kind"] == "launch" and memo.get("job") == job_id:
-                found.append((int(memo["slice"]), entry["signature"], (entry["slot"], -len(found))))
+                # anyone can mention the sealer: count only launches the sealer signed that create a coin
+                tx = chain.tx(entry["signature"])
+                created = tx and any(ix.get("programId") == rule.PUMP_PROGRAM_ID and isinstance(ix.get("data"), str)
+                                     and rule.b58decode(ix["data"])[:8] == CREATE_V2_DISCRIMINATOR
+                                     for ix in tx["transaction"]["message"]["instructions"])
+                if created and sealer in tx_signers(tx):
+                    found.append((int(memo["slice"]), entry["signature"], (entry["slot"], -len(found))))
         if len(page) < 1000:
             raise RuntimeError("seal transaction not found in the sealer's history")
         before = page[-1]["signature"]
@@ -237,7 +243,7 @@ def main(argv: list[str]) -> int:
             sm = chain.tx(job["submitMemo"])
             memo = next((parse_memo(m) for m in tx_memos(sm) if parse_memo(m)["_kind"] == "submit"), {}) if sm else {}
             r.check("Submit memo", sm is not None and sm["meta"]["err"] is None and memo.get("job") == job["id"]
-                    and memo.get("blockhash") == job.get("blockhash") and sm["blockTime"] <= int(seal["blockTime"])
+                    and memo.get("blockhash") == job.get("blockhash") and st is not None and sm["slot"] < st["slot"]
                     and (sealer is None or sealer in tx_signers(sm)),
                     f"job {memo.get('job')}, blockhash {memo.get('blockhash')}, before the seal"
                     if sm else f"{job['submitMemo']} not found (finalized) on {network}")
@@ -269,10 +275,11 @@ def main(argv: list[str]) -> int:
                 try:
                     order = launch_order(chain, sealer, job["id"], seal["signature"])
                     slices_used = [s for s, _ in order]
-                    ok = (slices_used[:k + 1] == list(range(k + 1)) and len(set(slices_used)) == len(slices_used)
+                    ok = (slices_used == list(range(len(slices_used))) and k < len(order)
                           and order[k][1] == launch["signature"])
-                    r.check("Slice order", ok, f"launches of this pool use slices {slices_used[:8]}"
-                            f"{'…' if len(slices_used) > 8 else ''} in order; this coin is launch #{k}")
+                    r.check("Slice order", ok, f"all {len(order)} launches of this pool so far use slices 0..{len(order) - 1} "
+                            f"once each, in order; this coin is launch #{k}" if ok else
+                            f"the pool's launches use slices {slices_used[:12]}{'…' if len(slices_used) > 12 else ''}")
                 except Exception as exc:
                     r.check("Slice order", False, f"could not read the sealer's history: {exc}")
             else:

@@ -294,9 +294,17 @@ class LaunchChecks(unittest.TestCase):
             entry("a", 10, L.format(0)), entry("SEAL", 5, "[60] x/rule-v1 seal job=J"),
         ]
 
+        history.insert(1, entry("spam", 28, L.format(7)))  # someone else's tx mentioning the sealer
+        create = {"programId": rule.PUMP_PROGRAM_ID, "data": rule.b58encode(verify_token.CREATE_V2_DISCRIMINATOR), "accounts": []}
+
         class FakeChain:
             def call(self, method, params):
                 return history
+
+            def tx(self, sig):
+                signer = "S" if sig != "spam" else "attacker"
+                return {"transaction": {"message": {"instructions": [create],
+                                                    "accountKeys": [{"pubkey": signer, "signer": True}]}}}
 
         self.assertEqual(verify_token.launch_order(FakeChain(), "S", "J", "SEAL"), [(0, "a"), (1, "b"), (2, "c")])
 
