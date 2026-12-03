@@ -12,6 +12,7 @@ const WSOL = new PublicKey("So11111111111111111111111111111111111111112");
 const TTL_MS = 60_000;
 const PAYOUT_TTL_MS = 10 * 60_000;
 const MAX_TX_PER_REFRESH = 100;
+const FAIL_BACKOFF_MS = 30_000;
 
 const num = (bn) => Number(BigInt(bn.toString()));
 
@@ -19,6 +20,7 @@ function createMarket({ connection, sdk, db, log = () => {} }) {
   db.exec(`CREATE TABLE IF NOT EXISTS holder_payouts (
     mint TEXT PRIMARY KEY, account TEXT NOT NULL, last_sig TEXT, paid TEXT NOT NULL DEFAULT '0', updated_ms INTEGER NOT NULL DEFAULT 0)`);
   let cache = { at: 0, key: "", data: null };
+  let failedAt = 0; // after a failed refresh, no new one for FAIL_BACKOFF_MS (visitors cannot hammer the RPC)
   let inflight = null;
   let initialRealTokenReserves = null;
   let solUsd = null; // last good SOL/USD price (Jupiter price API); market caps fall back to SOL without it
@@ -36,7 +38,9 @@ function createMarket({ connection, sdk, db, log = () => {} }) {
   // { price: quote base units per token base unit, mcapQuote, progress, migrated, quoteMint }
   async function priceAll(mints) {
     if (initialRealTokenReserves === null) initialRealTokenReserves = num((await sdk.fetchGlobal()).initialRealTokenReserves);
-    const curves = await connection.getMultipleAccountsInfo(mints.map((m) => bondingCurvePda(new PublicKey(m))));
+    const keys = mints.map((m) => bondingCurvePda(new PublicKey(m)));
+    const curves = [];
+    for (let i = 0; i < keys.length; i += 100) curves.push(...(await connection.getMultipleAccountsInfo(keys.slice(i, i + 100)))); // RPC limit: 100
     const out = {};
     const migrated = [];
     mints.forEach((mint, i) => {
@@ -82,11 +86,21 @@ function createMarket({ connection, sdk, db, log = () => {} }) {
       row = { mint, account, last_sig: null, paid: "0", updated_ms: 0 };
     }
     if (Date.now() - row.updated_ms < PAYOUT_TTL_MS) return BigInt(row.paid);
-    const sigs = (await connection.getSignaturesForAddress(new PublicKey(account), { ...(row.last_sig ? { until: row.last_sig } : {}), limit: 1000 }))
-      .filter((s) => !s.err).reverse().slice(0, MAX_TX_PER_REFRESH);
+    // All signatures newer than the checkpoint (pages of 1000, newest first), so none is skipped; then oldest first,
+    // at most MAX_TX_PER_REFRESH per refresh, the checkpoint moving only over processed ones.
+    const all = [];
+    for (let before; ;) {
+      const page = await connection.getSignaturesForAddress(new PublicKey(account),
+        { ...(row.last_sig ? { until: row.last_sig } : {}), ...(before ? { before } : {}), limit: 1000 });
+      all.push(...page);
+      if (page.length < 1000) break;
+      before = page[page.length - 1].signature;
+    }
+    const sigs = all.reverse().slice(0, MAX_TX_PER_REFRESH);
     let paid = BigInt(row.paid);
     let last = row.last_sig;
     for (const s of sigs) {
+      if (s.err) { last = s.signature; continue; }
       const tx = await connection.getParsedTransaction(s.signature, { maxSupportedTransactionVersion: 0 });
       if (tx && tx.meta) {
         const idx = tx.transaction.message.accountKeys.findIndex((k) => k.pubkey.toBase58() === account);
@@ -97,7 +111,9 @@ function createMarket({ connection, sdk, db, log = () => {} }) {
       }
       last = s.signature;
     }
-    db.prepare("UPDATE holder_payouts SET last_sig = ?, paid = ?, updated_ms = ? WHERE mint = ?").run(last, String(paid), Date.now(), mint);
+    // more left over: come back on the next refresh instead of waiting PAYOUT_TTL_MS
+    const updated = all.length > sigs.length ? 0 : Date.now();
+    db.prepare("UPDATE holder_payouts SET last_sig = ?, paid = ?, updated_ms = ? WHERE mint = ?").run(last, String(paid), updated, mint);
     return paid;
   }
 
@@ -147,9 +163,13 @@ function createMarket({ connection, sdk, db, log = () => {} }) {
   const market = async function market(input) {
     const key = input.coins.map((c) => c.mint).join(",");
     if (cache.data && cache.key === key && Date.now() - cache.at < TTL_MS) return cache.data;
+    if (!inflight && Date.now() - failedAt < FAIL_BACKOFF_MS) {
+      if (cache.data) return cache.data;
+      throw Object.assign(new Error("market data temporarily unavailable"), { status: 503 });
+    }
     if (!inflight) {
       inflight = build(input).then((data) => { cache = { at: Date.now(), key, data }; return data; })
-        .catch((e) => { log(`market: ${e.message}`); if (cache.data) return cache.data; throw e; })
+        .catch((e) => { failedAt = Date.now(); log(`market: ${e.message}`); if (cache.data) return cache.data; throw e; })
         .finally(() => { inflight = null; });
     }
     return inflight;

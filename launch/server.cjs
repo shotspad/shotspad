@@ -643,7 +643,8 @@ const server = http.createServer(async (req, res) => {
       if (p === "/config") return sendJson(res, 200, publicConfig());
       if (p === "/coins") return sendJson(res, 200, { network: cfg.network, coins: coinList() });
       if (p === "/burns") return sendJson(res, 200, burnList());
-      if (p === "/market") return sendJson(res, 200, await market({ coins: coinList(), mainToken: mainTokenMint() }));
+      if (p === "/market") return sendJson(res, 200, await market({ coins: coinList(), mainToken: mainTokenMint() })
+        .catch(() => { throw new HttpError(503, "Market data is temporarily unavailable", "market_unavailable"); }));
       let m = p.match(/^\/launch\/([0-9a-f-]{36})$/);
       if (m) return sendJson(res, 200, status(m[1]));
       m = p.match(/^\/coins\/([^/]+)\/proof\.json$/);
