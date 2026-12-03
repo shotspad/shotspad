@@ -89,6 +89,21 @@ function mainPool(network) {
 const log = (...a) => console.log(new Date().toISOString().replace(/\.\d+Z$/, "Z"), ...a);
 const sol = (lamports) => (Number(lamports) / LAMPORTS_PER_SOL).toFixed(6);
 
+function readLedger(network, mint) {
+  let collected = 0n;
+  let spent = 0n;
+  if (fs.existsSync(LOG_FILE)) {
+    for (const line of fs.readFileSync(LOG_FILE, "utf8").split("\n")) {
+      if (!line.trim()) continue;
+      const e = JSON.parse(line);
+      if (e.network !== network || (e.mint && e.mint !== mint)) continue;
+      if (e.step === "collect") collected += BigInt(e.lamports || 0);
+      if (e.step === "buy") spent += BigInt(e.lamports || 0);
+    }
+  }
+  return { collected, spent };
+}
+
 function record(entry) {
   fs.appendFileSync(LOG_FILE, `${JSON.stringify({ at: new Date().toISOString().replace(/\.\d+Z$/, "Z"), ...entry })}\n`, { mode: 0o600 });
 }
@@ -137,7 +152,7 @@ async function main() {
     const st = await connection.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, "finalized");
     if (st.value.err) throw new Error(`${label} failed on chain: ${JSON.stringify(st.value.err)} (${sig})`);
     log(`${label}: ${sig}`);
-    record({ network: o.network, step: label, signature: sig, ...extra });
+    record({ network: o.network, mint: mint.toBase58(), step: label, signature: sig, ...extra });
     return sig;
   }
 
@@ -153,7 +168,13 @@ async function main() {
   // 2. buy
   const balance = await connection.getBalance(burner.publicKey, "confirmed");
   const simulatedCollect = o.send || vault < BigInt(o.minCollect) ? 0n : vault; // a dry run plans as if the collect had landed
-  const spend = BigInt(balance) + simulatedCollect - BigInt(o.reserve);
+  // Only collected creator fees are ever spent: the ledger (burns.jsonl) holds every collect and buy of this
+  // network and main token. The burner's own funding (for transaction fees) is never used to buy.
+  const ledger = readLedger(o.network, mint.toBase58());
+  const unspentFees = ledger.collected - ledger.spent + simulatedCollect;
+  const byBalance = BigInt(balance) + simulatedCollect - BigInt(o.reserve);
+  const spend = unspentFees < byBalance ? unspentFees : byBalance;
+  log(`fees collected ${sol(ledger.collected)} SOL, spent on buys ${sol(ledger.spent)} SOL, available ${sol(spend > 0n ? spend : 0n)} SOL`);
   if (spend >= BigInt(o.minBuy)) {
     const state = await sdk.fetchBuyState(mint, burner.publicKey);
     if (!state.bondingCurve.complete) {
@@ -198,7 +219,7 @@ async function main() {
       log("buy: the devnet main token migrated; Jupiter has no devnet routes, skipped");
     }
   } else {
-    log(`buy: ${sol(spend > 0n ? spend : 0n)} SOL spare above the ${sol(o.reserve)} SOL reserve, below ${sol(o.minBuy)}, skipped`);
+    log(`buy: ${sol(spend > 0n ? spend : 0n)} SOL of collected fees available, below ${sol(o.minBuy)}, skipped`);
   }
 
   // 3. burn everything the burner holds of the main token
