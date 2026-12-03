@@ -50,8 +50,12 @@ def service():
     from qiskit_ibm_runtime import QiskitRuntimeService
 
     token = os.environ.get("IBM_QUANTUM_TOKEN")
+    key_file = os.path.join(config.PRIVATE, "ibm-token")
+    if not token and os.path.exists(key_file):
+        with open(key_file) as fh:
+            token = fh.read().strip()
     if not token:
-        raise SystemExit("Set IBM_QUANTUM_TOKEN (the key is read from the environment only).")
+        raise SystemExit("Set IBM_QUANTUM_TOKEN or put the key in private/ibm-token (mode 0600).")
     try:
         return QiskitRuntimeService(channel="ibm_quantum_platform", token=token,
                                     instance=os.environ.get("IBM_QUANTUM_INSTANCE"))
@@ -106,7 +110,18 @@ def run_job(args) -> None:
     db.commit()
     print(f"Job ID      : {job_id} on {backend.name}, {args.shots} shots")
     print(f"Blockhash   : {blockhash} (slot {slot}, {args.blockhash_network})")
-    print(f"Next, now   : python3 seal/seal.py submit {job_id} --network <devnet|mainnet>")
+    if args.submit_memo:
+        # the submit memo goes out while the job is still queued at IBM
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("qseal", os.path.join(config.ROOT, "seal", "seal.py"))
+        qseal = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(qseal)
+        try:
+            qseal.cmd_submit(argparse.Namespace(job_id=job_id, network=args.submit_memo))
+        except SystemExit as exc:  # never lose the job over a memo problem
+            print(f"Submit memo : NOT SENT ({exc}). Send it now: seal/seal.py submit {job_id} --network {args.submit_memo}")
+    else:
+        print(f"Next, now   : python3 seal/seal.py submit {job_id} --network <devnet|mainnet>")
     print(f"If interrupted: quantum/pool.py fetch-job {job_id}")
     collect(db, job)
 
@@ -174,6 +189,7 @@ def main() -> None:
     run.add_argument("--shots", type=int, required=True)
     run.add_argument("--backend")
     run.add_argument("--blockhash-network", choices=["mainnet", "devnet"], default="mainnet")
+    run.add_argument("--submit-memo", choices=["mainnet", "devnet"], help="send the submit memo right after submission")
     for name in ("fetch-job", "show-job"):
         sub.add_parser(name).add_argument("job_id")
     sub.add_parser("dry-job").add_argument("--shots", type=int, default=4096)
