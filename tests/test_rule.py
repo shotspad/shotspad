@@ -309,6 +309,37 @@ class LaunchChecks(unittest.TestCase):
         self.assertEqual(verify_token.launch_order(FakeChain(), "S", "J", "SEAL"), [(0, "a"), (1, "b"), (2, "c")])
 
 
+class FeeRule(unittest.TestCase):
+    MAIN = "4zvwRjXUKGfvwnParsHAS3HuSVzV5cA4McphgmoCtajS"
+    COIN = "ERkmk5rs8KKD9u2fxoDZUmwwuVc7rT3sSeowGTrQuBit"
+    BURNER = "7z6sn1vjKgrQbtkTKLKyjrDQStY3PCQCb2DrbMeyrt3Q"
+    SEALS = {"J": {"mainPool": True, "burner": BURNER, "mainToken": MAIN}}
+
+    @staticmethod
+    def curve(creator, quote, holder):
+        data = bytearray(160)
+        data[:8] = verify_token.BONDING_CURVE_DISCRIMINATOR
+        data[49:81] = rule.b58decode(creator)
+        data[83:115] = rule.b58decode(quote) if quote != "11111111111111111111111111111111" else bytes(32)
+        data[124] = 1 if holder else 0
+        return bytes(data)
+
+    def test_main_token(self):
+        sol = "11111111111111111111111111111111"
+        self.assertTrue(verify_token.fee_check(self.curve(self.BURNER, sol, False), self.MAIN, "J", 0, self.SEALS)[0])
+        for bad in (self.curve(self.COIN, sol, False), self.curve(self.BURNER, self.COIN, False),
+                    self.curve(self.BURNER, sol, True)):
+            self.assertFalse(verify_token.fee_check(bad, self.MAIN, "J", 0, self.SEALS)[0])
+
+    def test_paired_holder_coin(self):
+        pda = rule.holder_rewards_pda(self.COIN)
+        self.assertTrue(verify_token.fee_check(self.curve(pda, self.MAIN, True), self.COIN, "J", 5, self.SEALS)[0])
+        sol = "11111111111111111111111111111111"
+        for bad in (self.curve(pda, sol, True), self.curve(pda, self.MAIN, False), self.curve(self.BURNER, self.MAIN, True)):
+            self.assertFalse(verify_token.fee_check(bad, self.COIN, "J", 5, self.SEALS)[0])
+        self.assertFalse(verify_token.fee_check(self.curve(pda, self.MAIN, True), self.COIN, "J", 5, {"J": {}})[0])
+
+
 class MemoParsing(unittest.TestCase):
     def test_parse(self):
         m = verify_token.parse_memo("shotspad/rule-v1 launch job=abc slice=4 round=9 n=12 root=ff")

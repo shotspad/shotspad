@@ -44,7 +44,8 @@ import rule  # noqa: E402
 DRAND_URLS = ("https://api.drand.sh", "https://drand.cloudflare.com")
 RPC_DEFAULT = {"mainnet": "https://api.mainnet-beta.solana.com", "devnet": "https://api.devnet.solana.com"}
 BONDING_CURVE_DISCRIMINATOR = bytes([23, 183, 248, 55, 96, 216, 172, 96])
-CREATOR_OFFSET, HOLDER_REWARD_OFFSET = 49, 124  # BondingCurve layout, pump IDL (SDK 4.3.1)
+CREATOR_OFFSET, QUOTE_MINT_OFFSET, HOLDER_REWARD_OFFSET = 49, 83, 124  # BondingCurve layout, pump IDL (SDK 4.3.1)
+SOL_QUOTES = {"11111111111111111111111111111111", "So11111111111111111111111111111111111111112"}
 CREATE_V2_DISCRIMINATOR = bytes([214, 144, 76, 236, 95, 139, 49, 180])  # its account 0 is the mint
 
 
@@ -132,6 +133,39 @@ def counter_is_minimal(entropy: bytes, drand: bytes, counter: int) -> bool:
             if i % 50 == 49:
                 print(f"  ... {min((i + 1) * chunk, counter):,} of {counter:,}", file=sys.stderr)
     return True
+
+
+def main_token_of(seals_all: dict) -> tuple[str | None, str | None]:
+    """(main pool job ID, main token mint) from seals.json: the pool marked mainPool, its slice 0."""
+    for job_id, entry in seals_all.items():
+        if entry.get("mainPool"):
+            return job_id, entry.get("mainToken")
+    return None, None
+
+
+def fee_check(curve: bytes | None, mint: str, job_id: str, k: int, seals_all: dict) -> tuple[bool, str]:
+    """RULE.md 7-8: the main token's creator is the burner, SOL-paired; every other coin is Holder Rewards
+    and paired with the main token."""
+    if curve is None or curve[:8] != BONDING_CURVE_DISCRIMINATOR or len(curve) <= HOLDER_REWARD_OFFSET:
+        return False, "no pump.fun bonding curve for this mint"
+    creator = rule.b58encode(curve[CREATOR_OFFSET:CREATOR_OFFSET + 32])
+    quote = rule.b58encode(curve[QUOTE_MINT_OFFSET:QUOTE_MINT_OFFSET + 32])
+    holder = curve[HOLDER_REWARD_OFFSET] == 1
+    main_job, main_mint = main_token_of(seals_all)
+    if job_id == main_job and k == 0:
+        burner = seals_all[main_job].get("burner")
+        ok = burner is not None and creator == burner and not holder and quote in SOL_QUOTES
+        return ok, (f"main token: creator is the burner {burner}, paired with SOL" if ok else
+                    f"main token: creator {creator}, quote {quote}, holder rewards {holder}; "
+                    f"the rule needs creator = burner {burner}, SOL, no holder rewards")
+    pda = rule.holder_rewards_pda(mint)
+    if creator != pda or not holder:
+        return False, f"creator is {creator}, not the holder-rewards address {pda}"
+    if main_mint is None:
+        return False, "Holder Rewards, but seals.json names no main token to check the pairing against"
+    if quote != main_mint:
+        return False, f"Holder Rewards, but paired with {quote}, not the main token {main_mint}"
+    return True, f"Holder Rewards (creator is {pda}), paired with the main token {main_mint}"
 
 
 def has_create_v2(tx: dict, mint: str) -> bool:
@@ -284,22 +318,16 @@ def main(argv: list[str]) -> int:
                     r.check("Slice order", False, f"could not read the sealer's history: {exc}")
             else:
                 r.check("Slice order", False, "seals.json names no sealer")
-        # 7. Holder Rewards on the bonding curve
-        curve = chain.account(rule.bonding_curve_pda(proof["mint"]))
-        pda = rule.holder_rewards_pda(proof["mint"])
-        if curve is None or curve[:8] != BONDING_CURVE_DISCRIMINATOR or len(curve) <= HOLDER_REWARD_OFFSET:
-            r.check("Fees", False, "no pump.fun bonding curve for this mint")
-        else:
-            creator = rule.b58encode(curve[CREATOR_OFFSET:CREATOR_OFFSET + 32])
-            r.check("Fees", creator == pda and curve[HOLDER_REWARD_OFFSET] == 1,
-                    "Holder Rewards: creator is the holder-rewards address " + pda if creator == pda
-                    else f"creator is {creator}, not the holder-rewards address {pda}")
+        # 7. fee mode and pairing on the bonding curve (RULE.md 7-8)
+        all_seals = load(args.seals) if os.path.exists(args.seals) else {}
+        ok, text = fee_check(chain.account(rule.bonding_curve_pda(proof["mint"])), proof["mint"], job["id"], k, all_seals)
+        r.check("Fees", ok, text)
 
     if r.failed:
         print(f"RESULT      : NO MATCH ({', '.join(r.failed)})")
         return 1
     print(f"RESULT      : MATCH (mint from slice {k} of the sealed pool and drand round {R}"
-          f"{'' if args.offline else ', Holder Rewards on chain'})")
+          f"{'' if args.offline else ', fee mode and pairing on chain'})")
     if not args.full:
         print("NOT CHECKED : that n is the smallest counter. Run again with --full (minutes, all cores).")
     return 0

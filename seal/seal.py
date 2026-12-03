@@ -38,7 +38,9 @@ SIGNATURE_FEE = 5000  # lamports per signature, no priority fee
 
 
 def wallet_path(network: str) -> str:
-    return os.path.join(config.PRIVATE, f"sealer-{network}.json")
+    """'devnet' / 'mainnet' is the sealer; 'burner-<network>' is the main token's creator."""
+    name = network if network.startswith("burner-") else f"sealer-{network}"
+    return os.path.join(config.PRIVATE, f"{name}.json")
 
 
 def load_wallet(network: str, create: bool = False):
@@ -136,7 +138,8 @@ def pool_leaves(db, job_id: str) -> list[bytes]:
     return [rule.leaf_hash(rule.bits_to_entropy(json.loads(r["bitstrings"]))) for r in rows]
 
 
-def record_seal(path: str, job, root: str, slices: int, sig: str, block_time: int, sealer: str, network: str) -> None:
+def record_seal(path: str, job, root: str, slices: int, sig: str, block_time: int, sealer: str, network: str,
+                burner: str | None = None) -> None:
     seals = {}
     if os.path.exists(path):
         with open(path) as fh:
@@ -146,6 +149,10 @@ def record_seal(path: str, job, root: str, slices: int, sig: str, block_time: in
     seals[job["job_id"]] = {"backend": job["backend"], "shots": job["shots"], "slices": slices, "root": root,
                             "network": network, "sealTx": sig, "blockTime": block_time, "sealer": sealer,
                             "drandRound": rule.drand_round_for_seal(block_time), "dryRun": bool(job["dry_run"])}
+    if burner:  # RULE.md 8: slice 0 of this pool is the main token; its creator is the burner
+        if any(entry.get("mainPool") for entry in seals.values()):
+            raise SystemExit("a main pool is already recorded")
+        seals[job["job_id"]].update(mainPool=True, burner=burner, mainToken=None)
     tmp = f"{path}.tmp"
     with open(tmp, "w") as fh:
         json.dump(seals, fh, indent=2)
@@ -166,6 +173,15 @@ def cmd_seal(args) -> None:
         raise SystemExit("send the submit memo first: seal/seal.py submit")
     if db.execute("SELECT 1 FROM slots WHERE job_id = ? AND status != 'new'", (args.job_id,)).fetchone():
         raise SystemExit("slices were already derived from this pool; a pool must be sealed before any use")
+    burner = None
+    if args.main_pool:
+        seals_path = config.SEALS_PATH if args.network == "mainnet" and not job["dry_run"] else TEST_SEALS
+        if os.path.exists(seals_path):
+            with open(seals_path) as fh:
+                if any(e.get("mainPool") for e in json.load(fh).values()):
+                    raise SystemExit("a main pool is already recorded")
+        burner = str(load_wallet(f"burner-{args.network}", create=True).pubkey())
+        print(f"Burner      : {burner} (creator of the main token, slice 0 of this pool)")
     leaves = pool_leaves(db, args.job_id)
     root = rule.merkle_root(leaves).hex()
     text = f"{config.RULE_TAG} seal job={job['job_id']} slices={len(leaves)} root={root}"
@@ -176,7 +192,7 @@ def cmd_seal(args) -> None:
     db.commit()
     public = args.network == "mainnet" and not job["dry_run"]
     record_seal(config.SEALS_PATH if public else TEST_SEALS, job, root, len(leaves), sig, block_time,
-                str(load_wallet(args.network).pubkey()), args.network)
+                str(load_wallet(args.network).pubkey()), args.network, burner)
     print(f"Sealed      : root {root}, {len(leaves)} slices, block time {block_time}")
     print(f"drand round : {R}, published at {time.strftime('%H:%M:%S', time.gmtime(rule.drand_round_time(R)))} UTC"
           f" -> then: seal/seal.py drand {job['job_id']}")
@@ -217,6 +233,8 @@ def main() -> None:
         p = sub.add_parser(name)
         p.add_argument("job_id")
         p.add_argument("--network", choices=["devnet", "mainnet"], default="devnet")
+        if name == "seal":
+            p.add_argument("--main-pool", action="store_true", help="slice 0 of this pool is the main token (RULE.md 8)")
     sub.add_parser("drand").add_argument("job_id")
     args = parser.parse_args()
     {"wallet": cmd_wallet, "submit": cmd_submit, "seal": cmd_seal, "drand": cmd_drand}[args.command](args)
