@@ -10,7 +10,8 @@ submitted after it is published.
 The coins are ordinary Solana tokens. The mint is an ordinary Ed25519 key and
 holders use ordinary wallets. Nothing here makes a coin "quantum-proof" or
 "quantum-safe"; what it gives is a mint address derived from IBM quantum
-hardware output, verifiable by anyone, with zero creator fees.
+hardware output, verifiable by anyone, with zero creator fees for every coin
+except the main token (section 8).
 
 ## Parameters
 
@@ -81,10 +82,13 @@ address.
 - Each coin uses one slice, and no slice is ever used twice.
 - Slices are used in increasing order of `k`, so the launchpad has no choice
   over which bits a coin gets.
-- Every coin is created on pump.fun with `is_holder_reward = true`. The program
-  then makes the coin's creator the per-mint `holder-rewards` program address,
-  so creator fees go to holders and never to the launcher or the launchpad. The
-  verifier checks this on chain.
+- Every coin except the main token (section 8) is created on pump.fun with
+  `is_holder_reward = true`. The program then makes the coin's creator the
+  per-mint `holder-rewards` program address, so creator fees go to holders and
+  never to the launcher or the launchpad. The verifier checks this on chain.
+- Each of those coins is paired with the main token: its bonding curve is
+  quoted in the main token, so buying it takes the main token, and its creator
+  fees reach its holders in the main token. The pairing does not change the mint.
 - The launch transaction carries a memo with the job ID, `k`, `R`, `n` and the
   pool root (the **launch memo**), in the same transaction as pump.fun's
   `create_v2` for the mint.
@@ -94,6 +98,20 @@ address.
 - A coin's slice and Merkle path are published only after its create
   transaction is confirmed. Unused slices stay private, because each one is a
   future mint's private key.
+
+## 8. Main token
+
+- The main token is slice 0 of the first pool sealed on mainnet: the first coin
+  ever launched from it, paired with SOL.
+- It is not a Holder Rewards coin. Its pump.fun creator is the **burner**, a
+  wallet named in `seals.json` before the main token launches. An automated
+  worker collects the burner's creator fees, buys the main token with them and
+  burns what it bought. Each collection, buy and burn is a public transaction
+  listed on the site; the burner sends funds nowhere else except network fees.
+- The verifier checks that the main token's creator is the burner named in
+  `seals.json`.
+
+This section was added on 2026-12-03, before any real pool job ran.
 
 ## Credits
 
