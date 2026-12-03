@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="assets/site.css"></head>
 <body><div class="wrap">
 <header class="top"><a class="wordmark" href="index.html">shots<span>pad</span></a>
-<nav class="nav"><a class="lime" href="launch/">Launch</a><a href="index.html#how">How it works</a><a href="index.html#coins">Coins</a><a href="index.html#verify">Verify</a><a href="https://github.com/shotspad/shotspad">GitHub</a><a href="https://x.com/shotspadsolana" rel="noopener">X</a></nav></header>
+<nav class="nav"><a class="lime" href="launch/">Launch</a><a href="index.html#how">How it works</a><a href="index.html#coins">Coins</a><a href="index.html#top">Leaderboard</a><a href="index.html#burns">Burns</a><a href="index.html#verify">Verify</a><a href="https://github.com/shotspad/shotspad">GitHub</a><a href="https://x.com/shotspadsolana" rel="noopener">X</a></nav></header>
 
 <main>
 <div class="hero">
@@ -26,6 +26,7 @@
         <button class="copy" type="button" data-copy="2XgHMjRwzTh7ywiqVuVS7MY6Fp9xVdnfgcnQoSfGshot">copy</button></div>
       <p class="mt-links"><a href="https://pump.fun/coin/2XgHMjRwzTh7ywiqVuVS7MY6Fp9xVdnfgcnQoSfGshot" rel="noopener">pump.fun</a> · <a href="coins/2XgHMjRwzTh7ywiqVuVS7MY6Fp9xVdnfgcnQoSfGshot/">proof</a>
         · <a href="https://solscan.io/token/2XgHMjRwzTh7ywiqVuVS7MY6Fp9xVdnfgcnQoSfGshot" rel="noopener">Solscan</a> · creator fees buy it back and burn it</p>
+      <p class="mt-live mono" id="mt-live" data-mint="2XgHMjRwzTh7ywiqVuVS7MY6Fp9xVdnfgcnQoSfGshot"></p>
     </div>
   </div>
   <div class="circuit"><div class="wire"><span>|0⟩</span><span class="line"></span><span class="gate h">H</span><span class="line"></span><span class="gate m"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l4-7"/></svg></span><span class="dash"></span><span class="bits">11010110</span></div><div class="wire" style="opacity:0.93"><span>|0⟩</span><span class="line"></span><span class="gate h">H</span><span class="line"></span><span class="gate m"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l4-7"/></svg></span><span class="dash"></span><span class="bits">00001111</span></div><div class="wire" style="opacity:0.86"><span>|0⟩</span><span class="line"></span><span class="gate h">H</span><span class="line"></span><span class="gate m"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l4-7"/></svg></span><span class="dash"></span><span class="bits">10100001</span></div><div class="wire" style="opacity:0.79"><span>|0⟩</span><span class="line"></span><span class="gate h">H</span><span class="line"></span><span class="gate m"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l4-7"/></svg></span><span class="dash"></span><span class="bits">01000000</span></div><div class="wire" style="opacity:0.72"><span>|0⟩</span><span class="line"></span><span class="gate h">H</span><span class="line"></span><span class="gate m"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l4-7"/></svg></span><span class="dash"></span><span class="bits">11100011</span></div><div class="wire" style="opacity:0.65"><span>|0⟩</span><span class="line"></span><span class="gate h">H</span><span class="line"></span><span class="gate m"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l4-7"/></svg></span><span class="dash"></span><span class="bits">01100010</span></div><div class="wire" style="opacity:0.58"><span>|0⟩</span><span class="line"></span><span class="gate h">H</span><span class="line"></span><span class="gate m"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l4-7"/></svg></span><span class="dash"></span><span class="bits">10110100</span></div><div class="wire" style="opacity:0.51"><span>|0⟩</span><span class="line"></span><span class="gate h">H</span><span class="line"></span><span class="gate m"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l4-7"/></svg></span><span class="dash"></span><span class="bits">00011010</span></div><p class="caption">qubits 0–7 over shots 0–7 of SHOT, as measured</p></div>
@@ -80,25 +81,23 @@ fetch("/api/coins").then(r => r.ok ? r.json() : null).then(d => {
 }).catch(() => {});
 </script>
 
-<section id="burns" hidden>
-  <p class="eyebrow">Main token</p>
-  <h2>Fees in, <span class="lime">tokens burned.</span></h2>
-  <p class="lede">The main token's creator fees buy it back and burn it, automatically. Every burn is on chain.</p>
-  <div id="burn-list"></div>
+<section id="top">
+  <p class="eyebrow">Live · on chain</p>
+  <h2>Leaderboard of <span class="lime">quantum-born</span> coins.</h2>
+  <p class="lede">Ranked by market cap in SOL, read straight from each coin's pump.fun curve or pool. Holder Rewards shows
+  the SHOT each coin's creator fees have paid out to its holders.</p>
+  <div id="board"><div class="empty">Loading the leaderboard…</div></div>
 </section>
-<script>
-fetch("/api/burns").then(r => r.ok ? r.json() : null).then(d => {
-  if (!d || !d.burns || !d.burns.length) return;
-  const e = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
-  const q = d.network === "mainnet" ? "" : "?cluster=" + e(d.network);
-  const sol = l => (Number(l) / 1e9).toFixed(4);
-  const tok = (raw, dec) => (Number(BigInt(raw)) / 10 ** dec).toLocaleString("en-US", { maximumFractionDigits: 0 });
-  const t = d.totals;
-  document.getElementById("burn-list").innerHTML = `<p class="mono">${sol(t.spentLamports)} SOL spent on buybacks · ${tok(t.tokensBurned, t.decimals)} tokens burned</p><div class="coins">` +
-    d.burns.slice(0, 20).map(b => `<a class="coin" href="https://solscan.io/tx/${e(b.signature)}${q}" rel="noopener"><span class="sym">${tok(b.tokens, b.decimals)}</span><span class="addr">${e(b.at)}</span><span class="pill lime">burned</span></a>`).join("") + "</div>";
-  document.getElementById("burns").hidden = false;
-}).catch(() => {});
-</script>
+
+<section id="burns">
+  <p class="eyebrow">Main token · buyback + burn</p>
+  <h2>Fees in, <span class="lime">tokens burned.</span></h2>
+  <p class="lede">The main token's creator fees are collected every 30 minutes, spent on buying it back, and every bought
+  token is burned. Only collected fees are spent. Every step below is a Solana transaction you can check.</p>
+  <div class="stats" id="burn-stats"></div>
+  <div id="burn-list"><div class="empty">Loading the burn log…</div></div>
+</section>
+<script src="assets/live.js"></script>
 
 <section id="verify">
   <p class="eyebrow">Don't trust, measure</p>

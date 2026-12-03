@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="../../assets/site.css"></head>
 <body><div class="wrap">
 <header class="top"><a class="wordmark" href="../../index.html">shots<span>pad</span></a>
-<nav class="nav"><a class="lime" href="../../launch/">Launch</a><a href="../../index.html#how">How it works</a><a href="../../index.html#coins">Coins</a><a href="../../index.html#verify">Verify</a><a href="https://github.com/shotspad/shotspad">GitHub</a><a href="https://x.com/shotspadsolana" rel="noopener">X</a></nav></header>
+<nav class="nav"><a class="lime" href="../../launch/">Launch</a><a href="../../index.html#how">How it works</a><a href="../../index.html#coins">Coins</a><a href="../../index.html#top">Leaderboard</a><a href="../../index.html#burns">Burns</a><a href="../../index.html#verify">Verify</a><a href="https://github.com/shotspad/shotspad">GitHub</a><a href="https://x.com/shotspadsolana" rel="noopener">X</a></nav></header>
 
 <main>
 <div class="proof-head">
@@ -19,6 +19,18 @@
   <p class="mint">2XgHMjRwzTh7ywiqVuVS7MY6Fp9xVdnfgcnQoSfG<b>shot</b></p>
   <div class="badges"><span class="pill lime">Main token · creator fees buy it back and burn it</span><span class="pill">slice 0 of 4096</span></div>
 </div>
+
+<section style="padding-top:64px">
+  <div class="grid2">
+    <div class="card"><h3>Quantum stats</h3><table class="rec"><tr><td>Machine</td><td class=v>IBM Quantum ibm_kingston</td></tr><tr><td>Qubits × shots</td><td class=v>16 × 16 = 256 bits for this coin</td></tr><tr><td>Pool</td><td class=v>4096 coins from 65,536 shots · this is #0</td></tr><tr><td>Sealed</td><td class=v>2026-12-03 21:14 UTC, before anything was derived</td></tr><tr><td>drand round</td><td class=v><a href="https://api.drand.sh/52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971/public/34509719">34509719</a></td></tr><tr><td>Tries to …shot</td><td class=v>16,853,584 <span class=dim>(n = 16853583)</span></td></tr></table></div>
+    <div class="card" id="live-coin" data-mint="2XgHMjRwzTh7ywiqVuVS7MY6Fp9xVdnfgcnQoSfGshot" data-fees="main-token"><h3>Live</h3>
+      <table class="rec"><tr><td>Market cap</td><td class="v" id="lc-mcap">…</td></tr>
+      <tr><td>Curve</td><td class="v" id="lc-curve">…</td></tr>
+      <tr><td>Buyback + burn</td><td class="v" id="lc-burn">…</td></tr></table>
+      <p class="note">Read on chain by the launchpad, refreshed every minute.</p></div>
+  </div>
+</section>
+<script src="../../assets/live.js"></script>
 
 <section style="padding-top:64px">
   <div class="grid2">
