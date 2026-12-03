@@ -267,7 +267,7 @@ fetch("/api/coins").then(r => r.ok ? r.json() : null).then(d => {{
 <section id="top">
   <p class="eyebrow">Live · on chain</p>
   <h2>Leaderboard of <span class="lime">quantum-born</span> coins.</h2>
-  <p class="lede">Ranked by market cap in SOL, read straight from each coin's pump.fun curve or pool. Holder Rewards shows
+  <p class="lede">Ranked by market cap in US dollars, read straight from each coin's pump.fun curve or pool. Holder Rewards shows
   the SHOT each coin's creator fees have paid out to its holders.</p>
   <div id="board"><div class="empty">Loading the leaderboard…</div></div>
 </section>

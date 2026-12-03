@@ -21,6 +21,17 @@ function createMarket({ connection, sdk, db, log = () => {} }) {
   let cache = { at: 0, key: "", data: null };
   let inflight = null;
   let initialRealTokenReserves = null;
+  let solUsd = null; // last good SOL/USD price (Jupiter price API); market caps fall back to SOL without it
+
+  async function refreshSolUsd() {
+    try {
+      const r = await fetch(`https://lite-api.jup.ag/price/v3?ids=${WSOL.toBase58()}`, { signal: AbortSignal.timeout(8000) });
+      const v = Number((await r.json())?.[WSOL.toBase58()]?.usdPrice);
+      if (Number.isFinite(v) && v > 0) solUsd = v;
+    } catch (e) {
+      log(`market: SOL/USD price unavailable (${e.message})`);
+    }
+  }
 
   // { price: quote base units per token base unit, mcapQuote, progress, migrated, quoteMint }
   async function priceAll(mints) {
@@ -105,7 +116,7 @@ function createMarket({ connection, sdk, db, log = () => {} }) {
   async function build({ coins, mainToken }) {
     const mints = coins.map((c) => c.mint);
     if (mainToken && !mints.includes(mainToken)) mints.push(mainToken);
-    const prices = await priceAll(mints);
+    const [prices] = await Promise.all([priceAll(mints), refreshSolUsd()]);
     const main = mainToken ? prices[mainToken] : null;
     const solPerQuoteUnit = (q) => (q === PublicKey.default.toBase58() || q === WSOL.toBase58() ? 1 : q === mainToken && main && main.price ? main.price : null);
     const rows = [];
@@ -117,14 +128,16 @@ function createMarket({ connection, sdk, db, log = () => {} }) {
         const rate = solPerQuoteUnit(p.quoteMint);
         if (rate !== null) row.marketCapSol = (p.mcapQuote * rate) / 1e9;
       }
+      row.marketCapUsd = row.marketCapSol !== null && solUsd ? row.marketCapSol * solUsd : null;
       if (c.fees === "holder-rewards" && p) {
         try { row.holderRewards = await holderRewards(c.mint, p.quoteMint); } catch (e) { log(`market: holder rewards ${c.mint}: ${e.message}`); }
       }
       rows.push(row);
     }
-    rows.sort((a, b) => (b.marketCapSol ?? -1) - (a.marketCapSol ?? -1));
+    rows.sort((a, b) => (b.marketCapSol ?? -1) - (a.marketCapSol ?? -1)); // same order as USD
     return {
       updatedAt: new Date().toISOString().replace(/\.\d+Z$/, "Z"),
+      solUsd,
       mainToken: mainToken && main ? { mint: mainToken, priceSol: main.price !== null ? main.price * 1e6 / 1e9 : null, progress: main.progress, migrated: main.migrated } : null,
       coins: rows,
     };
