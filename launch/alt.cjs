@@ -98,7 +98,7 @@ async function main() {
   const env = { ...readEnv(), ...process.env };
   const network = netArg || env.NETWORK || "devnet";
   if (!["devnet", "mainnet"].includes(network)) throw new Error("--network devnet|mainnet");
-  const rpcUrl = rpc || (network === (env.NETWORK || "devnet") ? env.RPC_URL : undefined) || process.env[network === "mainnet" ? "MAINNET_RPC_URL" : "DEVNET_RPC_URL"]
+  const rpcUrl = rpc || (network === (env.NETWORK || "devnet") ? env.RPC_URL : undefined) || env[network === "mainnet" ? "MAINNET_RPC_URL" : "DEVNET_RPC_URL"]
     || (network === "mainnet" ? "https://api.mainnet-beta.solana.com" : "https://api.devnet.solana.com");
   const connection = new Connection(rpcUrl, "confirmed");
   await requireCluster(connection, network);

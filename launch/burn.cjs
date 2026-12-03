@@ -98,7 +98,7 @@ async function main() {
   if (!["devnet", "mainnet"].includes(o.network)) throw new Error("--network devnet|mainnet");
   const env = { ...readEnv(), ...process.env };
   const rpcUrl = o.rpc || ((env.NETWORK || "devnet") === o.network ? env.RPC_URL : undefined)
-    || process.env[o.network === "mainnet" ? "MAINNET_RPC_URL" : "DEVNET_RPC_URL"]
+    || env[o.network === "mainnet" ? "MAINNET_RPC_URL" : "DEVNET_RPC_URL"]
     || (o.network === "mainnet" ? "https://api.mainnet-beta.solana.com" : "https://api.devnet.solana.com");
   if (o.send && o.network === "mainnet" && (process.env.QP_ALLOW_MAINNET !== "1" || process.env.QP_BURN_APPROVED !== "1")) {
     throw new Error("mainnet burn sends need QP_ALLOW_MAINNET=1 and QP_BURN_APPROVED=1 (the owner's go)");

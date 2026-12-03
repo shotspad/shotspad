@@ -637,9 +637,21 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+// The server signs with the mint and the sealer: it must be talking to the cluster it was configured for.
+const GENESIS = { mainnet: "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d", devnet: "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG" };
+
 if (require.main === module) {
-  setInterval(settle, 3000);
-  server.listen(cfg.port, "127.0.0.1", () => log(`launchpad API on 127.0.0.1:${cfg.port}`, cfg.network, `pool ${cfg.poolJob || "-"}`, cfg.open ? "OPEN" : "paused"));
+  connection.getGenesisHash().then((genesis) => {
+    if (genesis !== GENESIS[cfg.network]) {
+      log(`refusing to start: RPC_URL is not ${cfg.network} (genesis ${genesis})`);
+      process.exit(1);
+    }
+    setInterval(settle, 3000);
+    server.listen(cfg.port, "127.0.0.1", () => log(`launchpad API on 127.0.0.1:${cfg.port}`, cfg.network, `pool ${cfg.poolJob || "-"}`, cfg.open ? "OPEN" : "paused"));
+  }).catch((error) => {
+    log(`refusing to start: cannot reach the RPC (${error.message})`);
+    process.exit(1);
+  });
 }
 
 module.exports = { server, prepare, submit, settle, status, launchMemo };

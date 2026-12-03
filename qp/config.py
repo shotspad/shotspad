@@ -18,9 +18,18 @@ with open(os.path.join(ROOT, "project.json")) as _fh:
 NAME = PROJECT["name"]
 RULE_TAG = f"{NAME}/rule-v{PROJECT['ruleVersion']}"
 
+def _private_url(name: str) -> str | None:
+    """An RPC URL kept in private/ (it carries an API key: never in the repo, never printed)."""
+    path = os.path.join(PRIVATE, name)
+    if os.path.exists(path):
+        with open(path) as fh:
+            return fh.read().strip() or None
+    return None
+
+
 RPC = {
     "devnet": os.environ.get("DEVNET_RPC_URL", "https://api.devnet.solana.com"),
-    "mainnet": os.environ.get("MAINNET_RPC_URL", "https://api.mainnet-beta.solana.com"),
+    "mainnet": os.environ.get("MAINNET_RPC_URL") or _private_url("mainnet-rpc-url") or "https://api.mainnet-beta.solana.com",
 }
 
 
