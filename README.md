@@ -1,4 +1,4 @@
-# quantumpad
+# shotspad
 
 A small open-source launchpad for Solana memecoins on pump.fun. Every coin's mint
 address is derived from IBM quantum hardware output by a rule published before the

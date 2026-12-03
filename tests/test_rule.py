@@ -311,7 +311,7 @@ class LaunchChecks(unittest.TestCase):
 
 class MemoParsing(unittest.TestCase):
     def test_parse(self):
-        m = verify_token.parse_memo("quantumpad/rule-v1 launch job=abc slice=4 round=9 n=12 root=ff")
+        m = verify_token.parse_memo("shotspad/rule-v1 launch job=abc slice=4 round=9 n=12 root=ff")
         self.assertEqual(m["_kind"], "launch")
         self.assertEqual((m["job"], m["slice"], m["round"], m["n"], m["root"]), ("abc", "4", "9", "12", "ff"))
 

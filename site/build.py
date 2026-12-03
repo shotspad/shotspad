@@ -62,72 +62,218 @@ def explorer(kind: str, value: str | None, network: str | None) -> str:
     return f'<a href="https://solscan.io/{kind}/{html.escape(value)}{suffix}">{html.escape(value[:20])}…</a>'
 
 
-STYLE = """
-:root{--bg:#06050f;--card:#100e1d;--line:rgba(255,255,255,.1);--dim:rgba(255,255,255,.58);--violet:#7c5cff;
---magenta:#d94fd0;--amber:#ffb020;--r:1rem}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#fff;font:15px/1.55 ui-sans-serif,system-ui,
--apple-system,"Segoe UI",sans-serif}main{max-width:880px;margin:0 auto;padding:40px 20px 80px}
-h1{font-size:28px;margin:0 0 4px}h2{font-size:15px;margin:32px 0 10px;color:var(--dim);font-weight:600}
-.mark{background:linear-gradient(90deg,var(--violet),var(--magenta),var(--amber));-webkit-background-clip:text;
-background-clip:text;color:transparent}.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);
-padding:18px 20px}table{width:100%;border-collapse:collapse}td{padding:7px 0;border-bottom:1px solid var(--line);
-vertical-align:top}td:first-child{color:var(--dim);width:190px}tr:last-child td{border:0}
-code,pre,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}a{color:#b9a8ff}
-.mint{font-size:15px;word-break:break-all}.mint b{color:var(--amber)}.bits{display:grid;
-grid-template-columns:repeat(4,auto);gap:4px 18px;justify-content:start}pre{background:#0b0a16;border:1px solid
-var(--line);border-radius:12px;padding:14px;overflow:auto;margin:0}.dim{color:var(--dim)}.warn{border-color:var(--amber);
-color:var(--amber)}.ok{color:var(--amber);font-weight:600}footer{margin-top:40px;color:var(--dim);font-size:13px}
+METER = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">'
+         '<path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l4-7"/></svg>')
+SAMPLE_BITS = ["11000101", "11111011", "00011100", "11001110", "11100110", "00010000", "01100111", "00010011"]
+
+
+def esc(value) -> str:
+    return html.escape(str(value)) if value is not None else ""
+
+
+def wordmark() -> str:
+    name = config.NAME
+    if name.endswith("pad"):
+        return f"{esc(name[:-3])}<span>pad</span>"
+    return esc(name)
+
+
+def mint_html(mint: str) -> str:
+    n = len(rule.SUFFIX)
+    return f"{esc(mint[:-n])}<b>{esc(mint[-n:])}</b>"
+
+
+def layout(title: str, body: str, root: str, description: str) -> str:
+    """root: relative path from the page to the site root ('' or '../../')."""
+    repo = config.PROJECT.get("repoUrl")
+    site = (config.PROJECT.get("siteUrl") or "").rstrip("/")
+    og = f"{site}/assets/og.png" if site else f"{root}assets/og.png"
+    gh = f'<a href="{esc(repo)}">GitHub</a>' if repo else ""
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{esc(title)}</title><meta name="description" content="{esc(description)}">
+<meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(description)}">
+<meta property="og:image" content="{esc(og)}"><meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0a0c0f">
+<link rel="icon" type="image/png" href="{root}assets/favicon-32.png"><link rel="apple-touch-icon" href="{root}assets/apple-touch-icon.png">
+<link rel="preload" href="{root}assets/fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{root}assets/site.css"></head>
+<body><div class="wrap">
+<header class="top"><a class="wordmark" href="{root}index.html">{wordmark()}</a>
+<nav class="nav"><a href="{root}index.html#how">How it works</a><a href="{root}index.html#coins">Coins</a><a href="{root}index.html#verify">Verify</a>{gh}</nav></header>
+{body}
+<footer><a class="wordmark" href="{root}index.html">{wordmark()}</a>
+<p>Ordinary Solana tokens on pump.fun. The quantum part is where each mint address's randomness came from: IBM Quantum
+hardware, sealed on Solana before use, mixed with a public drand beacon.</p>
+<p>mints measured from real qubits · zero creator fees{(' · <a href="' + esc(repo) + '/blob/main/RULE.md">RULE.md</a>') if repo else ''}</p></footer>
+</div>
+<script>document.querySelectorAll('.copy').forEach(b=>b.onclick=()=>{{navigator.clipboard.writeText(b.parentElement.innerText.replace(/^copy\\s*/,'').trim());b.textContent='copied';setTimeout(()=>b.textContent='copy',1400)}})</script>
+</body></html>
 """
+
+
+def circuit(bits8: list[str], caption: str) -> str:
+    rows = []
+    for i, bits in enumerate(bits8):
+        fade = f' style="opacity:{1 - i * 0.07:.2f}"' if i else ""
+        rows.append(f'<div class="wire"{fade}><span>|0⟩</span><span class="line"></span><span class="gate h">H</span>'
+                    f'<span class="line"></span><span class="gate m">{METER}</span><span class="dash"></span>'
+                    f'<span class="bits">{esc(bits)}</span></div>')
+    return f'<div class="circuit">{"".join(rows)}<p class="caption">{caption}</p></div>'
+
+
+def verify_block(proof_url: str | None) -> str:
+    repo = config.PROJECT.get("repoUrl") or "https://github.com/<owner>/shotspad"
+    folder = repo.rstrip("/").split("/")[-1]
+    fetch = f"curl -sO {esc(proof_url)}" if proof_url else "# download proof.json from the coin's page"
+    return (f'<pre><button class="copy" type="button">copy</button>git clone {esc(repo)} &amp;&amp; cd {esc(folder)}\n'
+            f'{fetch}\npython3 verify/verify_token.py proof.json          <span class="c"># MATCH or NO MATCH</span>\n'
+            f'python3 verify/verify_token.py proof.json --full   <span class="c"># also proves n is the smallest counter</span></pre>')
+
+
+def coin_rows(proofs: list[dict], root: str) -> str:
+    if not proofs:
+        return '<div class="empty">No coins yet. The first pool is measured, sealed and then launched in public.</div>'
+    out = []
+    for p in proofs:
+        net = p["launch"].get("network") or "devnet"
+        badge = ('<span class="pill lime">Holder Rewards</span>' if p["fees"] == "holder-rewards"
+                 else f'<span class="pill warn">{esc(net)} test</span>')
+        out.append(f'<a class="coin" href="{root}coins/{esc(p["mint"])}/index.html"><span class="sym">{esc(p.get("symbol") or "?")}</span>'
+                   f'<span class="addr">{mint_html(p["mint"])}</span>{badge}</a>')
+    return f'<div class="coins">{"".join(out)}</div>'
+
+
+def index_page(proofs: list[dict]) -> str:
+    latest = proofs[0] if proofs else None
+    if latest:
+        shots = latest["bitstrings"]
+        bits8 = ["".join(shots[s][q] for s in range(8)) for q in range(8)]
+        caption = f'qubits 0–7 over shots 0–7 of {esc(latest.get("symbol") or "the latest coin")}, as measured'
+    else:
+        bits8, caption = SAMPLE_BITS, "16 qubits · Hadamard · measure · 16 shots → 256 bits per coin"
+    body = f"""
+<main>
+<div class="hero">
+  <div>
+    <p class="eyebrow lime"><span class="dot"></span>The quantum launchpad</p>
+    <h1>Memecoins, measured into <span class="lime">existence.</span></h1>
+    <p class="lede">Every mint address is born from real qubits: put in superposition, measured on IBM Quantum hardware,
+    sealed on Solana. Zero creator fees. Verify every launch.</p>
+    <div class="actions"><a class="btn primary" href="#coins">See the coins</a><a class="btn" href="#verify">Verify a launch</a></div>
+  </div>
+  {circuit(bits8, caption)}
+</div>
+
+<section class="qubit">
+  <svg viewBox="0 0 300 330" aria-hidden="true">
+    <text x="150" y="22" fill="#8b95a1" font-family="JetBrains Mono,monospace" font-size="15" text-anchor="middle">|0⟩</text>
+    <line x1="150" y1="40" x2="150" y2="300" stroke="#222932" stroke-dasharray="4 5"/>
+    <ellipse cx="150" cy="170" rx="130" ry="37" fill="none" stroke="#4a535e" stroke-width="2"/>
+    <line x1="150" y1="170" x2="230" y2="170" stroke="#4a535e" stroke-dasharray="5 6"/>
+    <circle cx="150" cy="170" r="130" fill="none" stroke="#eef1f3" stroke-width="3"/>
+    <line x1="150" y1="170" x2="235" y2="96" stroke="#c8ff3d" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="237" cy="94" r="12" fill="#c8ff3d"/><circle cx="150" cy="170" r="5" fill="#eef1f3"/>
+    <text x="150" y="326" fill="#8b95a1" font-family="JetBrains Mono,monospace" font-size="15" text-anchor="middle">|1⟩</text>
+  </svg>
+  <div>
+    <p class="psi">|ψ⟩ = (|0⟩ + |1⟩) / √2</p>
+    <h2>Born from <span class="lime">qubits.</span></h2>
+    <p class="lede">Until it's measured, a qubit is both. We measure it, for real, and the answer becomes your coin.
+    The address is still an ordinary Solana key: the quantum part is only where its randomness came from.</p>
+  </div>
+</section>
+
+<section id="how">
+  <p class="eyebrow">How a {esc(config.NAME)} coin is born</p>
+  <h2>From superposition <span class="lime">to mint.</span></h2>
+  <div class="steps">
+    <div class="step"><span class="n">01</span><div><h3>Superpose</h3><p>A Hadamard gate puts 16 qubits into 0 and 1 at once.</p></div></div>
+    <div class="step"><span class="n">02</span><div><h3>Measure</h3><p>16 shots on IBM Quantum hardware collapse them into 256 random bits.</p></div></div>
+    <div class="step"><span class="n">03</span><div><h3>Seal &amp; derive</h3><p>Fingerprint the pool on Solana first, add a public drand
+      beacon, then bits → seed → an address ending in <code>…{esc(rule.SUFFIX)}</code>.</p></div></div>
+    <div class="step final"><span class="n">04</span><div><h3>Verify</h3><p>Run one Python script. Get <span class="match">MATCH</span>.</p></div></div>
+  </div>
+  <div class="tagline"><span>Holder Rewards · zero creator fees</span><span>{esc(config.NAME)}</span></div>
+</section>
+
+<section id="coins">
+  <p class="eyebrow">Launched</p>
+  <h2>Coins</h2>
+  {coin_rows(proofs, "")}
+</section>
+
+<section id="verify">
+  <p class="eyebrow">Don't trust, measure</p>
+  <h2>Verify any launch.</h2>
+  <p class="lede">The verifier uses only the Python standard library. It recomputes the mint from the published bits and
+  drand round, walks the Merkle path to the sealed pool root, and checks the seal, the launch and Holder Rewards on chain.</p>
+  {verify_block(None)}
+</section>
+</main>"""
+    return layout(f"{config.NAME} · the quantum launchpad", body, "",
+                  "Memecoins whose mint addresses are measured on IBM Quantum hardware. Zero creator fees. Verify every launch.")
 
 
 def page(proof: dict) -> str:
-    e = html.escape
-    net = proof["launch"]["network"] or proof["seal"]["network"]
-    mint = proof["mint"]
-    mint_html = f"{e(mint[:-len(rule.SUFFIX)])}<b>{e(mint[-len(rule.SUFFIX):])}</b>"
-    bits = "".join(f"<span>{e(b)}</span>" for b in proof["bitstrings"])
+    net = proof["launch"].get("network") or proof["seal"].get("network")
+    mint, holder = proof["mint"], proof["fees"] == "holder-rewards"
+    site = (config.PROJECT.get("siteUrl") or "").rstrip("/")
+    badges = ['<span class="pill lime">Holder Rewards · zero creator fees</span>' if holder
+              else f'<span class="pill warn">{esc(net)} test · creator fees (Holder Rewards is off on devnet)</span>']
+    if proof["job"]["dryRun"]:
+        badges.append('<span class="pill warn">simulator bits · not quantum hardware</span>')
+    badges.append(f'<span class="pill">slice {proof["slice"]} of {proof["pool"]["slices"]}</span>')
+    matrix = "".join(f'<i class="on"></i>' if b == "1" else "<i></i>" for shot in proof["bitstrings"] for b in shot)
+    shots = "".join(f'<div><span>{i:02d}</span>{esc(b)}</div>' for i, b in enumerate(proof["bitstrings"]))
+    drand_url = f"https://api.drand.sh/{rule.DRAND_CHAIN_HASH}/public/{proof['drand']['round']}"
     path = "\n".join(proof["pool"]["path"]) or "(single-slice pool: the leaf is the root)"
-    proof_url = f"{config.PROJECT.get('siteUrl') or '<site>'}/coins/{mint}/proof.json"
-    repo = config.PROJECT.get("repoUrl") or "<repo>"
-    warn = ""
-    if proof["job"]["dryRun"] or net != "mainnet":
-        warn = (f'<div class="card warn">Test coin ({e(net)}{", local simulator bits" if proof["job"]["dryRun"] else ""}).'
-                " Not a mainnet launch.</div>")
-    holder = proof["fees"] == "holder-rewards"
-    return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>{e(proof.get('symbol') or 'Coin')} proof · {e(config.NAME)}</title><style>{STYLE}</style></head><body><main>
-<p class=dim><a href="../../index.html">{e(config.NAME)}</a> / proof</p>
-<h1>{e(proof.get('name') or 'Coin')} <span class=dim>{e(proof.get('symbol') or '')}</span></h1>
-<p class="mono mint">{mint_html}</p>
-<p>The mint address was derived from IBM quantum hardware output and a drand beacon round, by a rule published before
-the bits existed. It is an ordinary Solana token: the quantum part is where the address's randomness came from.
-{'Zero creator fees: the coin was created in pump.fun Holder Rewards mode.' if holder else ''}</p>
-{warn}
-<h2>Record</h2><div class=card><table>
-<tr><td>IBM job</td><td class=mono>{e(proof['job']['id'])} on {e(proof['job']['backend'])}, {proof['job']['shots']} shots</td></tr>
-<tr><td>Slice</td><td class=mono>{proof['slice']} of {proof['pool']['slices']}</td></tr>
-<tr><td>Counter n</td><td class=mono>{proof['counter']}</td></tr>
-<tr><td>drand round</td><td class=mono><a href="https://api.drand.sh/{rule.DRAND_CHAIN_HASH}/public/{proof['drand']['round']}">{proof['drand']['round']}</a> (quicknet)</td></tr>
-<tr><td>drand randomness</td><td class=mono>{e(proof['drand']['randomness'])}</td></tr>
-<tr><td>Pool root</td><td class=mono>{e(proof['pool']['root'])}</td></tr>
-<tr><td>Job submit memo</td><td class=mono>{explorer('tx', proof['job']['submitMemo'], proof['seal']['network'])}</td></tr>
-<tr><td>Seal memo</td><td class=mono>{explorer('tx', proof['seal']['signature'], proof['seal']['network'])}</td></tr>
-<tr><td>Launch transaction</td><td class=mono>{explorer('tx', proof['launch']['signature'], net)}</td></tr>
-<tr><td>Fee mode</td><td>{'<span class=ok>Holder Rewards</span>: creator = holder-rewards address ' + e(rule.holder_rewards_pda(mint)) if holder else e(proof['fees'])}</td></tr>
-</table></div>
-<h2>The 256 bits (16 shots × 16 qubits, in shot order)</h2><div class="card mono bits">{bits}</div>
-<h2>Merkle path (leaf to root)</h2><pre>{e(path)}</pre>
-<h2>Verify it yourself</h2>
-<pre>git clone {e(repo)} && cd {e(repo.rstrip('/').split('/')[-1])}
-curl -sO {e(proof_url)}
-python3 verify/verify_token.py proof.json            # mint, Merkle path, seal, drand, launch, Holder Rewards
-python3 verify/verify_token.py proof.json --full     # also proves n is the smallest counter (slow)</pre>
-<p class=dim>The verifier uses only the Python standard library. Its Ed25519 code is RFC 8032's. It does not check the
-drand BLS signature; compare the round with <a href="https://api.drand.sh/{rule.DRAND_CHAIN_HASH}/public/{proof['drand']['round']}">api.drand.sh</a>.</p>
-<p><a href="proof.json">proof.json</a></p>
-<footer>Rule: <a href="{e(repo)}/blob/main/RULE.md">RULE.md</a> ({e(proof['rule'])})</footer>
-</main></body></html>
-"""
+    rows = [
+        ("IBM job", f"{esc(proof['job']['id'])}<br><span class=dim>{esc(proof['job']['backend'])} · {proof['job']['shots']} shots</span>"),
+        ("Counter n", esc(proof["counter"])),
+        ("drand round", f'<a href="{drand_url}">{proof["drand"]["round"]}</a> <span class=dim>quicknet</span>'),
+        ("drand randomness", esc(proof["drand"]["randomness"])),
+        ("Pool root", esc(proof["pool"]["root"])),
+        ("Submit memo", explorer("tx", proof["job"].get("submitMemo"), proof["seal"]["network"])),
+        ("Seal memo", explorer("tx", proof["seal"]["signature"], proof["seal"]["network"])),
+        ("Launch tx", explorer("tx", proof["launch"]["signature"], net)),
+        ("Fee mode", ("Holder Rewards: creator is " + esc(rule.holder_rewards_pda(mint))) if holder else esc(proof["fees"])),
+    ]
+    table = "".join(f"<tr><td>{k}</td><td class=v>{v}</td></tr>" for k, v in rows)
+    body = f"""
+<main>
+<div class="proof-head">
+  <a class="back" href="../../index.html#coins">← all coins</a>
+  <p class="eyebrow lime" style="margin-top:34px"><span class="dot"></span>Coin proof</p>
+  <h1>{esc(proof.get('name') or 'Coin')} <span class="dim">{esc(proof.get('symbol') or '')}</span></h1>
+  <p class="mint">{mint_html(mint)}</p>
+  <div class="badges">{''.join(badges)}</div>
+</div>
+
+<section style="padding-top:64px">
+  <div class="grid2">
+    <div class="card"><h3>The 256 bits</h3><div class="matrix" aria-label="16 shots by 16 qubits">{matrix}</div>
+      <div class="shots">{shots}</div>
+      <p class="note">16 shots × 16 qubits, in shot order, exactly as IBM returned them.</p></div>
+    <div class="card"><h3>Record</h3><table class="rec">{table}</table></div>
+  </div>
+</section>
+
+<section style="padding-top:64px">
+  <p class="eyebrow">Merkle path · leaf to root</p>
+  <pre>{esc(path)}</pre>
+</section>
+
+<section style="padding-top:64px" id="verify">
+  <p class="eyebrow">Verify it yourself</p>
+  {verify_block(f"{site}/coins/{mint}/proof.json" if site else None)}
+  <p class="note">Standard library only; the Ed25519 code is RFC 8032's. Not checked by the script: drand's BLS signature
+  (compare the round at <a href="{drand_url}">api.drand.sh</a>) and that the bits came from IBM (see the job ID and
+  the reviewer notes). <a href="proof.json">proof.json</a></p>
+</section>
+</main>"""
+    return layout(f"{proof.get('symbol') or 'Coin'} proof · {config.NAME}", body, "../../",
+                  f"Proof that {mint} was derived from IBM quantum hardware output. Zero creator fees.")
 
 
 def write(proof: dict, public: bool) -> str:
@@ -144,39 +290,32 @@ def write(proof: dict, public: bool) -> str:
 
 
 def build_index(base: str) -> None:
-    rows = []
-    for mint in sorted(os.listdir(base)) if os.path.isdir(base) else []:
+    site_root = os.path.dirname(base)
+    if base == TEST_DIR:  # the test site borrows the real assets
+        link = os.path.join(site_root, "assets")
+        if not os.path.exists(link):
+            os.symlink(os.path.join(config.ROOT, "site", "assets"), link)
+    proofs = []
+    for mint in os.listdir(base) if os.path.isdir(base) else []:
         path = os.path.join(base, mint, "proof.json")
         if os.path.exists(path):
             with open(path) as fh:
-                p = json.load(fh)
-            rows.append((p["launch"].get("at") or "", p))
-    rows.sort(key=lambda r: r[0], reverse=True)
-    items = "".join(
-        f'<tr><td><a href="coins/{html.escape(p["mint"])}/index.html">{html.escape(p.get("symbol") or "?")}</a></td>'
-        f'<td class=mono>{html.escape(p["mint"])}</td><td class=mono>{p["slice"]}</td><td>{html.escape(p["fees"])}</td></tr>'
-        for _, p in rows)
-    out = f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>{html.escape(config.NAME)}</title><style>{STYLE}</style></head><body><main>
-<h1><span class=mark>{html.escape(config.NAME)}</span></h1>
-<p>Solana coins on pump.fun whose mint addresses are derived from IBM quantum hardware output, verifiable by anyone,
-with zero creator fees (Holder Rewards).</p>
-<h2>Coins</h2><div class=card><table><tr><td>Symbol</td><td>Mint</td><td>Slice</td><td>Fees</td></tr>{items}</table></div>
-</main></body></html>
-"""
-    with open(os.path.join(os.path.dirname(base), "index.html"), "w") as fh:
-        fh.write(out)
+                proofs.append(json.load(fh))
+    proofs.sort(key=lambda p: p["launch"].get("at") or "", reverse=True)
+    with open(os.path.join(site_root, "index.html"), "w") as fh:
+        fh.write(index_page(proofs))
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("job_id", nargs="?")
     ap.add_argument("slice", nargs="?", type=int)
-    ap.add_argument("--index", action="store_true")
+    ap.add_argument("--index", action="store_true", help="rebuild the public site index")
+    ap.add_argument("--test-index", action="store_true", help="rebuild the private test site index")
     ap.add_argument("--dry-preview", action="store_true", help=argparse.SUPPRESS)
     args = ap.parse_args()
-    if args.index:
-        build_index(PUBLIC_DIR)
+    if args.index or args.test_index:
+        build_index(PUBLIC_DIR if args.index else TEST_DIR)
         return
     db = pooldb.connect()
     proof = make_proof(db, args.job_id, args.slice, allow_unlaunched=args.dry_preview)
