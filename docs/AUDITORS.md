@@ -26,6 +26,9 @@ bits = job.result()[0].data.meas.get_bitstrings()
 k = <slice>; print(bits[16 * k: 16 * k + 16])                   # compare with the coin's proof.json
 ```
 
+Checked on 2026-12-03 with a 32-shot test job (`dc8rnpuuqakc73dqt5ag` on `ibm_marrakesh`, not a pool job):
+IBM returned both the job tags and the circuit metadata with the blockhash, and a tag search found the job.
+
 A reviewer must never publish bits of slices that have not launched: each unused slice is a future
 mint's private key. Reviewers sign that they will keep them private.
 
