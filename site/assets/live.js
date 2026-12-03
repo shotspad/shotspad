@@ -63,7 +63,7 @@
     ].map(([k, v]) => `<div class="tile"><b>${e(v)}</b><span>${e(k)}</span></div>`).join("");
     const q = b.network === "mainnet" ? "" : `?cluster=${e(b.network)}`;
     const steps = b.steps || [];
-    if (!steps.length) { list.innerHTML = '<div class="empty">First buyback pending. It runs every 30 minutes once fees reach 0.02 SOL.</div>'; return; }
+    if (!steps.length) { list.innerHTML = '<div class="empty">First buyback pending. It runs every 5 minutes once fees reach 0.02 SOL.</div>'; return; }
     const what = (s) => (s.step === "burn" ? `🔥 burned ${shot(s.tokens)} SHOT` : s.step === "buy" ? `bought SHOT with ${sol(s.lamports)} SOL` : `collected ${sol(s.lamports)} SOL of fees`);
     list.innerHTML = '<div class="steps-log">' + steps.slice(0, 30).map((s) =>
       `<a href="https://solscan.io/tx/${e(s.signature)}${q}" rel="noopener"><span class="${s.step === "burn" ? "lime" : ""}">${what(s)}</span><span class="dim">${e(ago(s.at))}</span></a>`).join("") + "</div>";
