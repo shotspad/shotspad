@@ -18,7 +18,7 @@ hardware output, verifiable by anyone, with zero creator fees.
 |---|---|
 | `N_QUBITS` | 16 |
 | `SHOTS_PER_SLICE` | 16 |
-| `SUFFIX` | `<SUFFIX>` (4 base58 characters, matched exactly, case-sensitive) |
+| `SUFFIX` | `shot` (4 base58 characters, matched exactly, case-sensitive) |
 | drand chain | quicknet, chain hash `52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971`, genesis `1692803367`, period 3 s |
 | `DRAND_DELAY` | 60 s |
 
