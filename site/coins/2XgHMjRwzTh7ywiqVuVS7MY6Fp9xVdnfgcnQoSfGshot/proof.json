@@ -1,0 +1,69 @@
+{
+  "rule": "shotspad/rule-v1",
+  "mint": "2XgHMjRwzTh7ywiqVuVS7MY6Fp9xVdnfgcnQoSfGshot",
+  "counter": 16853583,
+  "slice": 0,
+  "bitstrings": [
+    "1010101010000111",
+    "1001110010010111",
+    "0010111011010000",
+    "1000001100000001",
+    "0100000100110100",
+    "1100001010111100",
+    "1100110101010111",
+    "0110100010010111",
+    "1111000100101111",
+    "1001001101001100",
+    "0111110010010100",
+    "1110011011101100",
+    "1011110100000010",
+    "1010100110010110",
+    "1000000110100010",
+    "0001101100001010"
+  ],
+  "name": "Shot Quantum",
+  "symbol": "SHOT",
+  "job": {
+    "id": "dc8tn3su51gc73d3rt90",
+    "backend": "ibm_kingston",
+    "shots": 65536,
+    "dryRun": false,
+    "blockhash": "8y6RiokYni7n1Dho8eDCcvwwnGzPckmaHc5UVKxuVJ5b",
+    "submitMemo": "28qHcxjaevubFLUasfVgX8Fz1DcCpTRnrr65mWX6kqhgL7zYKfC7SS7ETSp7cqgdZuTcttUgGZvzHUWwLsLC3XT5"
+  },
+  "pool": {
+    "slices": 4096,
+    "root": "ecbf7db8718aff362dad04add4afbd26b62fa577d166b47497ca918f5508e096",
+    "path": [
+      "75d85ab45e1e1e0fd6e59aff1eb1113acb2efc900fca88d47764a16bbaf82b17",
+      "f6dc6a3eb9edc44c2a8cf402281e17f300953732a737f23a3497e02ddbe53d8e",
+      "174675e75830327a503c3712bee2c7731e141ff0ea34b14d2556e48699c53595",
+      "5b652ac54a122c98b13f67a9a627ddc37ef1fde7103bd13744a7b3b5bd72aed4",
+      "29ee26d9b0e8330591a0c8baf9ac8f9e5077acbc7cd95f8ddd41f14d0ff11686",
+      "812a6a21f0f9681be1de01fa9a4641af0021fbc608c2aa9bef76ed96936bd4e4",
+      "cbee846409a7e52388476976e9b3966219c87ace78354e545684b4361d3e0dc6",
+      "b68645376c76e41fcbdc72ce2868e80c2a9826e4c43098ba377a2aab8c327c09",
+      "e3aef07950a96a0ead0c1fcfd36c64d50ebc3285f940d7cc8830feb4f5e54a59",
+      "4ff96ed10559399980391b7ae812aa96b83a14ed3f52734d7d918a4da74726ad",
+      "c023bfed364e7033ff6e8c2888217e443bb0af184b8bedc27931175b367bf1fb",
+      "51e90c6c6a8cdd569edb41cca2e344b307aca86595b0ba7f85cb35638079b664"
+    ]
+  },
+  "seal": {
+    "network": "mainnet",
+    "signature": "2TmbQQdnucvQtTFqXr4wH9qieHkZuK19BXJx5vT8GE48LKDGvqRnzkwFFZvS1ZhpsgiDbHPtnNvXMi7CYA4G7Mti",
+    "blockTime": 1796332461
+  },
+  "drand": {
+    "chain": "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971",
+    "round": 34509719,
+    "randomness": "aca8a0c1721f8f677a6ea651961785f08d315b9fc17c4db88f06d34eb3aac6c1",
+    "signature": "985c581e26152b35c4d81e60062ecf36cf83d8e7935f058567160d6635755d710bf4e8d578723e7193b149bd967a803a"
+  },
+  "launch": {
+    "network": "mainnet",
+    "signature": "3LpKbsjDM4e11mDN1pj4nhnwCSktRopw61Dcy9rQigWfFfyE3XgEGCcM98z4FEwDwMr1NHXyGbrW7Wogwwc5gVQf",
+    "at": "2026-12-03T21:33:15.770650+00:00"
+  },
+  "fees": "holder-rewards"
+}

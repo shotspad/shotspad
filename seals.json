@@ -12,6 +12,7 @@
     "dryRun": false,
     "mainPool": true,
     "burner": "CDH6yPegicvMtzhPAAY5EYMvsBjfJ3JTuzrLGTLibmhq",
-    "mainToken": null
+    "mainToken": "2XgHMjRwzTh7ywiqVuVS7MY6Fp9xVdnfgcnQoSfGshot",
+    "mainTokenLaunchTx": "3LpKbsjDM4e11mDN1pj4nhnwCSktRopw61Dcy9rQigWfFfyE3XgEGCcM98z4FEwDwMr1NHXyGbrW7Wogwwc5gVQf"
   }
 }
