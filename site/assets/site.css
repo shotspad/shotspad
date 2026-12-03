@@ -100,6 +100,15 @@ section{padding-top:120px}
 .empty{background:var(--card);border:1px dashed var(--line);border-radius:var(--r);padding:44px;text-align:center;color:var(--dim);
   font:400 15px/1.6 var(--mono)}
 
+/* main token */
+.maintoken{margin-top:34px;background:var(--card);border:1px solid var(--line-soft);border-radius:var(--r);padding:20px 24px}
+.maintoken .eyebrow{margin:0 0 12px}
+.mt-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.mt-row .sym{font:700 22px/1 var(--sans, inherit)}
+.mt-mint{font:400 14px/1.4 var(--mono);color:var(--muted);word-break:break-all;flex:1;min-width:0}
+.mt-row .copy{float:none;margin:0}
+.mt-links{margin:12px 0 0;font:400 13px/1.6 var(--mono);color:var(--dim)}
+
 /* code */
 pre{margin:0;background:var(--card);border:1px solid var(--line-soft);border-radius:16px;padding:22px 26px;overflow:auto;
   font:400 14px/1.75 var(--mono);color:var(--muted)}

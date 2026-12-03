@@ -107,6 +107,9 @@ def layout(title: str, body: str, root: str, description: str) -> str:
     site = (config.PROJECT.get("siteUrl") or "").rstrip("/")
     og = f"{site}/assets/og.png" if site else f"{root}assets/og.png"
     gh = f'<a href="{esc(repo)}">GitHub</a>' if repo else ""
+    x_url = config.PROJECT.get("xUrl")
+    if x_url:
+        gh += f'<a href="{esc(x_url)}" rel="noopener">X</a>'
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{esc(title)}</title><meta name="description" content="{esc(description)}">
@@ -123,9 +126,9 @@ def layout(title: str, body: str, root: str, description: str) -> str:
 <footer><a class="wordmark" href="{root}index.html">{wordmark()}</a>
 <p>Ordinary Solana tokens on pump.fun. The quantum part is where each mint address's randomness came from: IBM Quantum
 hardware, sealed on Solana before use, mixed with a public drand beacon.</p>
-<p>mints measured from real qubits · coins: creator fees to holders · main token: buyback + burn{(' · <a href="' + esc(repo) + '/blob/main/RULE.md">RULE.md</a>') if repo else ''}</p></footer>
+<p>mints measured from real qubits · coins: creator fees to holders · main token: buyback + burn{(' · <a href="' + esc(repo) + '/blob/main/RULE.md">RULE.md</a>') if repo else ''}{(' · <a href="' + esc(config.PROJECT["xUrl"]) + '" rel="noopener">X</a>') if config.PROJECT.get("xUrl") else ''}</p></footer>
 </div>
-<script>document.querySelectorAll('.copy').forEach(b=>b.onclick=()=>{{navigator.clipboard.writeText(b.parentElement.innerText.replace(/^copy\\s*/,'').trim());b.textContent='copied';setTimeout(()=>b.textContent='copy',1400)}})</script>
+<script>document.querySelectorAll('.copy').forEach(b=>b.onclick=()=>{{navigator.clipboard.writeText(b.dataset.copy||b.parentElement.innerText.replace(/^copy\\s*/,'').trim());b.textContent='copied';setTimeout(()=>b.textContent='copy',1400)}})</script>
 </body></html>
 """
 
@@ -147,6 +150,30 @@ def verify_block(proof_url: str | None) -> str:
     return (f'<pre><button class="copy" type="button">copy</button>git clone {esc(repo)} &amp;&amp; cd {esc(folder)}\n'
             f'{fetch}\npython3 verify/verify_token.py proof.json          <span class="c"># MATCH or NO MATCH</span>\n'
             f'python3 verify/verify_token.py proof.json --full   <span class="c"># also proves n is the smallest counter</span></pre>')
+
+
+def main_token_block() -> str:
+    """The live main token (RULE.md 8), read from the public seals.json: name, mint and where to see it."""
+    if not os.path.exists(config.SEALS_PATH):
+        return ""
+    with open(config.SEALS_PATH) as fh:
+        main = next((e for e in json.load(fh).values() if e.get("mainPool") and e.get("network") == "mainnet" and e.get("mainToken")), None)
+    if not main:
+        return ""
+    mint = main["mainToken"]
+    proof_path = os.path.join(PUBLIC_DIR, mint, "proof.json")
+    symbol, name = "", ""
+    if os.path.exists(proof_path):
+        with open(proof_path) as fh:
+            proof = json.load(fh)
+        symbol, name = proof.get("symbol") or "", proof.get("name") or ""
+    return f"""<div class="maintoken">
+      <p class="eyebrow">Main token{(' · ' + esc(name)) if name else ''}</p>
+      <div class="mt-row"><span class="sym lime">{esc(symbol or 'Main')}</span><code class="mt-mint">{mint_html(mint)}</code>
+        <button class="copy" type="button" data-copy="{esc(mint)}">copy</button></div>
+      <p class="mt-links"><a href="https://pump.fun/coin/{esc(mint)}" rel="noopener">pump.fun</a> · <a href="coins/{esc(mint)}/">proof</a>
+        · <a href="https://solscan.io/token/{esc(mint)}" rel="noopener">Solscan</a> · creator fees buy it back and burn it</p>
+    </div>"""
 
 
 def coin_rows(proofs: list[dict], root: str) -> str:
@@ -181,6 +208,7 @@ def index_page(proofs: list[dict]) -> str:
     sealed on Solana. Launched coins pay their creator fees to their holders; the main token's buy it back and burn it.
     Verify every launch.</p>
     <div class="actions"><a class="btn primary" href="launch/">Launch a coin</a><a class="btn" href="#coins">See the coins</a><a class="btn" href="#verify">Verify</a></div>
+    {main_token_block()}
   </div>
   {circuit(bits8, caption)}
 </div>

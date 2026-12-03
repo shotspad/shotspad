@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="assets/site.css"></head>
 <body><div class="wrap">
 <header class="top"><a class="wordmark" href="index.html">shots<span>pad</span></a>
-<nav class="nav"><a class="lime" href="launch/">Launch</a><a href="index.html#how">How it works</a><a href="index.html#coins">Coins</a><a href="index.html#verify">Verify</a><a href="https://github.com/shotspad/shotspad">GitHub</a></nav></header>
+<nav class="nav"><a class="lime" href="launch/">Launch</a><a href="index.html#how">How it works</a><a href="index.html#coins">Coins</a><a href="index.html#verify">Verify</a><a href="https://github.com/shotspad/shotspad">GitHub</a><a href="https://x.com/shotspadsolana" rel="noopener">X</a></nav></header>
 
 <main>
 <div class="hero">
@@ -20,6 +20,13 @@
     sealed on Solana. Launched coins pay their creator fees to their holders; the main token's buy it back and burn it.
     Verify every launch.</p>
     <div class="actions"><a class="btn primary" href="launch/">Launch a coin</a><a class="btn" href="#coins">See the coins</a><a class="btn" href="#verify">Verify</a></div>
+    <div class="maintoken">
+      <p class="eyebrow">Main token · Shot Quantum</p>
+      <div class="mt-row"><span class="sym lime">SHOT</span><code class="mt-mint">2XgHMjRwzTh7ywiqVuVS7MY6Fp9xVdnfgcnQoSfG<b>shot</b></code>
+        <button class="copy" type="button" data-copy="2XgHMjRwzTh7ywiqVuVS7MY6Fp9xVdnfgcnQoSfGshot">copy</button></div>
+      <p class="mt-links"><a href="https://pump.fun/coin/2XgHMjRwzTh7ywiqVuVS7MY6Fp9xVdnfgcnQoSfGshot" rel="noopener">pump.fun</a> · <a href="coins/2XgHMjRwzTh7ywiqVuVS7MY6Fp9xVdnfgcnQoSfGshot/">proof</a>
+        · <a href="https://solscan.io/token/2XgHMjRwzTh7ywiqVuVS7MY6Fp9xVdnfgcnQoSfGshot" rel="noopener">Solscan</a> · creator fees buy it back and burn it</p>
+    </div>
   </div>
   <div class="circuit"><div class="wire"><span>|0⟩</span><span class="line"></span><span class="gate h">H</span><span class="line"></span><span class="gate m"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l4-7"/></svg></span><span class="dash"></span><span class="bits">11010110</span></div><div class="wire" style="opacity:0.93"><span>|0⟩</span><span class="line"></span><span class="gate h">H</span><span class="line"></span><span class="gate m"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l4-7"/></svg></span><span class="dash"></span><span class="bits">00001111</span></div><div class="wire" style="opacity:0.86"><span>|0⟩</span><span class="line"></span><span class="gate h">H</span><span class="line"></span><span class="gate m"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l4-7"/></svg></span><span class="dash"></span><span class="bits">10100001</span></div><div class="wire" style="opacity:0.79"><span>|0⟩</span><span class="line"></span><span class="gate h">H</span><span class="line"></span><span class="gate m"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l4-7"/></svg></span><span class="dash"></span><span class="bits">01000000</span></div><div class="wire" style="opacity:0.72"><span>|0⟩</span><span class="line"></span><span class="gate h">H</span><span class="line"></span><span class="gate m"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l4-7"/></svg></span><span class="dash"></span><span class="bits">11100011</span></div><div class="wire" style="opacity:0.65"><span>|0⟩</span><span class="line"></span><span class="gate h">H</span><span class="line"></span><span class="gate m"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l4-7"/></svg></span><span class="dash"></span><span class="bits">01100010</span></div><div class="wire" style="opacity:0.58"><span>|0⟩</span><span class="line"></span><span class="gate h">H</span><span class="line"></span><span class="gate m"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l4-7"/></svg></span><span class="dash"></span><span class="bits">10110100</span></div><div class="wire" style="opacity:0.51"><span>|0⟩</span><span class="line"></span><span class="gate h">H</span><span class="line"></span><span class="gate m"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l4-7"/></svg></span><span class="dash"></span><span class="bits">00011010</span></div><p class="caption">qubits 0–7 over shots 0–7 of SHOT, as measured</p></div>
 </div>
@@ -107,7 +114,7 @@ python3 verify/verify_token.py proof.json --full   <span class="c"># also proves
 <footer><a class="wordmark" href="index.html">shots<span>pad</span></a>
 <p>Ordinary Solana tokens on pump.fun. The quantum part is where each mint address's randomness came from: IBM Quantum
 hardware, sealed on Solana before use, mixed with a public drand beacon.</p>
-<p>mints measured from real qubits · coins: creator fees to holders · main token: buyback + burn · <a href="https://github.com/shotspad/shotspad/blob/main/RULE.md">RULE.md</a></p></footer>
+<p>mints measured from real qubits · coins: creator fees to holders · main token: buyback + burn · <a href="https://github.com/shotspad/shotspad/blob/main/RULE.md">RULE.md</a> · <a href="https://x.com/shotspadsolana" rel="noopener">X</a></p></footer>
 </div>
-<script>document.querySelectorAll('.copy').forEach(b=>b.onclick=()=>{navigator.clipboard.writeText(b.parentElement.innerText.replace(/^copy\s*/,'').trim());b.textContent='copied';setTimeout(()=>b.textContent='copy',1400)})</script>
+<script>document.querySelectorAll('.copy').forEach(b=>b.onclick=()=>{navigator.clipboard.writeText(b.dataset.copy||b.parentElement.innerText.replace(/^copy\s*/,'').trim());b.textContent='copied';setTimeout(()=>b.textContent='copy',1400)})</script>
 </body></html>
