@@ -78,9 +78,10 @@
         `<li><b>Cost</b> about 0.007 SOL from your wallet (rent + network fee)</li>`,
         `<li><b>Network</b> ${esc(status.network)}${status.network === "devnet" ? ' <span class="pill warn">test</span>' : ""}</li>`,
       ].join("");
+      const devnetHint = "Devnet test: switch your wallet to devnet first (Phantom: Settings → Developer Settings → Testnet Mode → Solana Devnet), or its simulation fails.";
       if (!status.open) say(status.reason || "Launches are not open yet.", "warn");
       else if (status.busy) say("Another launch is in progress; this page retries by itself.", "warn");
-      else if ($("say").classList.contains("warn")) say("");
+      else if (!$("say").textContent || $("say").classList.contains("warn")) say(status.network === "devnet" ? devnetHint : "", status.network === "devnet" ? "warn" : "");
     } catch (e) {
       say("The launchpad API is not reachable right now.", "err");
     }
