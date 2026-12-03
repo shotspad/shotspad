@@ -2,6 +2,6 @@
   "name": "shotspad",
   "ruleVersion": 1,
   "suffix": "shot",
-  "repoUrl": null,
-  "siteUrl": null
+  "repoUrl": "https://github.com/shotspad/shotspad",
+  "siteUrl": "https://shotspad.com"
 }
