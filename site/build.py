@@ -227,9 +227,10 @@ def index_page(proofs: list[dict]) -> str:
 fetch("/api/coins").then(r => r.ok ? r.json() : null).then(d => {{
   if (!d || !d.coins || !d.coins.length) return;
   const e = s => String(s ?? "").replace(/[&<>"']/g, c => ({{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}})[c]);
-  const badge = d.network === "mainnet" ? '<span class="pill lime">Holder Rewards</span>' : `<span class="pill warn">${{e(d.network)}} test</span>`;
+  const badge = c => c.fees === "main-token" ? '<span class="pill lime">Main token · buyback + burn</span>'
+    : c.fees === "holder-rewards" ? '<span class="pill lime">Holder Rewards</span>' : `<span class="pill warn">${{e(d.network)}} test</span>`;
   document.getElementById("coin-list").innerHTML = '<div class="coins">' + d.coins.map(c =>
-    `<a class="coin" href="coins/${{e(c.mint)}}/"><span class="sym">${{e(c.symbol || "?")}}</span><span class="addr">${{e(c.mint.slice(0, -4))}}<b>${{e(c.mint.slice(-4))}}</b></span>${{badge}}</a>`).join("") + "</div>";
+    `<a class="coin" href="coins/${{e(c.mint)}}/"><span class="sym">${{e(c.symbol || "?")}}</span><span class="addr">${{e(c.mint.slice(0, -4))}}<b>${{e(c.mint.slice(-4))}}</b></span>${{badge(c)}}</a>`).join("") + "</div>";
 }}).catch(() => {{}});
 </script>
 
@@ -257,7 +258,7 @@ fetch("/api/burns").then(r => r.ok ? r.json() : null).then(d => {{
   <p class="eyebrow">Don't trust, measure</p>
   <h2>Verify any launch.</h2>
   <p class="lede">The verifier uses only the Python standard library. It recomputes the mint from the published bits and
-  drand round, walks the Merkle path to the sealed pool root, and checks the seal, the launch and Holder Rewards on chain.</p>
+  drand round, walks the Merkle path to the sealed pool root, and checks the seal, the launch and the fee mode on chain (Holder Rewards, or the main token's burner).</p>
   {verify_block(None)}
 </section>
 </main>"""

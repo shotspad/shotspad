@@ -536,9 +536,12 @@ function coinsDir() {
 function coinList() {
   const rows = db.prepare(`SELECT s.job_id, s.slice_index, s.mint, s.name, s.symbol, s.uri, s.launch_sig, s.launched_utc FROM slots s
     WHERE s.status = 'launched' AND s.launch_network = ? ORDER BY s.launched_utc DESC LIMIT 200`).all(cfg.network);
+  const seals = readSeals();
+  // RULE.md 7/8: slice 0 of the main pool is the main token (buyback + burn); every other mainnet coin is Holder Rewards
+  const feesOf = (r) => (seals[r.job_id]?.mainPool && r.slice_index === 0 ? "main-token" : cfg.network === "mainnet" ? "holder-rewards" : "devnet-test");
   return rows.map((r) => ({
     mint: r.mint, name: r.name, symbol: r.symbol, uri: r.uri, job: r.job_id, slice: r.slice_index, signature: r.launch_sig, launchedAt: r.launched_utc,
-    proof: fs.existsSync(path.join(coinsDir(), r.mint, "proof.json")),
+    fees: feesOf(r), proof: fs.existsSync(path.join(coinsDir(), r.mint, "proof.json")),
   }));
 }
 
