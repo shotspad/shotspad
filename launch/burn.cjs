@@ -127,6 +127,19 @@ async function main() {
   const connection = new Connection(rpcUrl, "confirmed");
   await requireCluster(connection, o.network);
   const sdk = new OnlinePumpSdk(connection);
+  // Reads after a send must see it: the RPC may answer from a node that is behind, so reads after a send
+  // ask for at least the slot the send landed in (minContextSlot) and retry until a node has it.
+  let lastSlot = 0;
+  async function fresh(read) {
+    for (let i = 0; ; i += 1) {
+      try {
+        return await read({ commitment: "confirmed", ...(lastSlot ? { minContextSlot: lastSlot } : {}) });
+      } catch (e) {
+        if (i >= 20 || !/context slot|min context/i.test(String(e.message || e))) throw e;
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+    }
+  }
 
   // check(simAccounts) inspects the simulated post-state of `watch` addresses and throws to refuse the send
   async function run(label, instructions, lookupTables = [], extra = {}, watch = null) {
@@ -151,6 +164,8 @@ async function main() {
     const sig = await connection.sendRawTransaction(txn.serialize(), { skipPreflight: true, maxRetries: 5 });
     const st = await connection.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, "finalized");
     if (st.value.err) throw new Error(`${label} failed on chain: ${JSON.stringify(st.value.err)} (${sig})`);
+    const slot = (await connection.getSignatureStatus(sig)).value?.slot;
+    if (slot) lastSlot = Math.max(lastSlot, slot);
     log(`${label}: ${sig}`);
     record({ network: o.network, mint: mint.toBase58(), step: label, signature: sig, ...extra });
     return sig;
@@ -166,7 +181,7 @@ async function main() {
   }
 
   // 2. buy
-  const balance = await connection.getBalance(burner.publicKey, "confirmed");
+  const balance = await fresh((c) => connection.getBalance(burner.publicKey, c));
   const simulatedCollect = o.send || vault < BigInt(o.minCollect) ? 0n : vault; // a dry run plans as if the collect had landed
   // Only collected creator fees are ever spent: the ledger (burns.jsonl) holds every collect and buy of this
   // network and main token. The burner's own funding (for transaction fees) is never used to buy.
@@ -223,11 +238,12 @@ async function main() {
   }
 
   // 3. burn everything the burner holds of the main token
-  const mintInfo = await connection.getParsedAccountInfo(mint, "confirmed");
+  const mintInfo = await fresh((c) => connection.getParsedAccountInfo(mint, c));
   const tokenProgram = mintInfo.value.owner;
   const decimals = mintInfo.value.data.parsed.info.decimals;
   const ata = getAssociatedTokenAddressSync(mint, burner.publicKey, false, tokenProgram);
-  const held = await connection.getTokenAccountBalance(ata, "confirmed").then((r) => BigInt(r.value.amount)).catch(() => 0n);
+  const ataInfo = await fresh((c) => connection.getParsedAccountInfo(ata, c));
+  const held = ataInfo.value ? BigInt(ataInfo.value.data.parsed.info.tokenAmount.amount) : 0n;
   if (held > 0n) {
     await run("burn", [createBurnCheckedInstruction(ata, mint, burner.publicKey, held, decimals, [], tokenProgram)], [], { tokens: held.toString(), decimals });
   } else {
