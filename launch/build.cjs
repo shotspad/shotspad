@@ -1,0 +1,90 @@
+// Build, sign, simulate and (only when asked) send a pump.fun create_v2 for one pool mint.
+//
+// Reads one JSON request on stdin (it carries the mint seed: never pass it on the command line, never log it):
+//   { network, rpcUrl, seedHex, mint, name, symbol, uri, memo, holderReward,
+//     launcherSecret?: number[64], payerPubkey?: string, send: boolean }
+// Writes one JSON result on stdout. Without launcherSecret it can only simulate (payerPubkey pays in simulation,
+// signatures are not verified there). The mint keypair always signs.
+"use strict";
+const {
+  ComputeBudgetProgram, Connection, Keypair, PublicKey, TransactionInstruction, TransactionMessage,
+  VersionedTransaction,
+} = require("@solana/web3.js");
+const { OnlinePumpSdk, PUMP_SDK, bondingCurvePda, holderRewardsPda } = require("@pump-fun/pump-sdk");
+
+const MEMO_PROGRAM_ID = new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
+const COMPUTE_UNITS = 300_000; // create_v2 measured ~130-160k CU in mainnet simulation (Dec 2026)
+const CREATOR_OFFSET = 49;
+const HOLDER_REWARD_OFFSET = 124;
+
+async function readStdin() {
+  const chunks = [];
+  for await (const chunk of process.stdin) chunks.push(chunk);
+  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+}
+
+async function main() {
+  const req = await readStdin();
+  const connection = new Connection(req.rpcUrl, "confirmed");
+  const mintKeypair = Keypair.fromSeed(Buffer.from(req.seedHex, "hex"));
+  if (mintKeypair.publicKey.toBase58() !== req.mint) throw new Error("seed does not give the expected mint");
+  const launcher = req.launcherSecret ? Keypair.fromSecretKey(Uint8Array.from(req.launcherSecret)) : null;
+  if (!launcher && req.send) throw new Error("sending needs the launcher wallet");
+  const payer = launcher ? launcher.publicKey : new PublicKey(req.payerPubkey);
+
+  const global = await new OnlinePumpSdk(connection).fetchGlobal();
+  if (req.holderReward && !global.isHolderRewardEnabled) {
+    throw new Error(`Holder Rewards is disabled on ${req.network} (Global.isHolderRewardEnabled = false)`);
+  }
+  const create = await PUMP_SDK.createV2Instruction({
+    mint: mintKeypair.publicKey, name: req.name, symbol: req.symbol, uri: req.uri,
+    creator: payer, user: payer, mayhemMode: false, holderReward: Boolean(req.holderReward),
+  });
+  const memo = new TransactionInstruction({ programId: MEMO_PROGRAM_ID, keys: [], data: Buffer.from(req.memo, "utf8") });
+  const instructions = [ComputeBudgetProgram.setComputeUnitLimit({ units: COMPUTE_UNITS }), create, memo];
+
+  const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
+  const message = new TransactionMessage({ payerKey: payer, recentBlockhash: blockhash, instructions }).compileToV0Message();
+  const tx = new VersionedTransaction(message);
+  tx.sign(launcher ? [launcher, mintKeypair] : [mintKeypair]);
+
+  const curve = bondingCurvePda(mintKeypair.publicKey);
+  const before = await connection.getBalance(payer, "confirmed");
+  const fee = (await connection.getFeeForMessage(message, "confirmed")).value;
+  const sim = await connection.simulateTransaction(tx, {
+    sigVerify: false, replaceRecentBlockhash: !launcher, commitment: "confirmed",
+    accounts: { encoding: "base64", addresses: [payer.toBase58(), curve.toBase58()] },
+  });
+  const [payerAfter, curveAfter] = sim.value.accounts || [];
+  let curveCheck = null;
+  if (curveAfter) {
+    const data = Buffer.from(curveAfter.data[0], "base64");
+    curveCheck = {
+      creator: new PublicKey(data.subarray(CREATOR_OFFSET, CREATOR_OFFSET + 32)).toBase58(),
+      isHolderReward: data[HOLDER_REWARD_OFFSET] === 1,
+      holderRewardsPda: holderRewardsPda(mintKeypair.publicKey).toBase58(),
+    };
+  }
+  const result = {
+    network: req.network, mint: req.mint, payer: payer.toBase58(), holderRewardRequested: Boolean(req.holderReward),
+    simulation: { err: sim.value.err, unitsConsumed: sim.value.unitsConsumed, logs: sim.value.logs },
+    feeLamports: fee,
+    // payer balance after the simulated transaction: fee + rent of every account the create opens
+    costLamports: payerAfter ? before - payerAfter.lamports : null,
+    payerBalanceLamports: before,
+    curve: curveCheck,
+    txBytes: tx.serialize().length,
+  };
+  if (req.send && !sim.value.err) {
+    const signature = await connection.sendRawTransaction(tx.serialize(), { skipPreflight: true, maxRetries: 5 });
+    const status = await connection.confirmTransaction({ signature, blockhash, lastValidBlockHeight }, "finalized");
+    result.signature = signature;
+    result.sendErr = status.value.err;
+  }
+  process.stdout.write(JSON.stringify(result));
+}
+
+main().catch((error) => {
+  process.stdout.write(JSON.stringify({ fatal: String(error && error.message ? error.message : error) }));
+  process.exit(1);
+});

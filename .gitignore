@@ -9,3 +9,5 @@ private/
 __pycache__/
 *.pyc
 node_modules/
+site/coins/*/
+!site/coins/.keep
