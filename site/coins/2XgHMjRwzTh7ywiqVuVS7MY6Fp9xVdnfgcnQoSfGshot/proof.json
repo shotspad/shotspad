@@ -65,5 +65,6 @@
     "signature": "3LpKbsjDM4e11mDN1pj4nhnwCSktRopw61Dcy9rQigWfFfyE3XgEGCcM98z4FEwDwMr1NHXyGbrW7Wogwwc5gVQf",
     "at": "2026-12-03T21:33:15.770650+00:00"
   },
-  "fees": "holder-rewards"
+  "fees": "main-token",
+  "burner": "CDH6yPegicvMtzhPAAY5EYMvsBjfJ3JTuzrLGTLibmhq"
 }

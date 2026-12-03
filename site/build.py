@@ -27,6 +27,23 @@ PUBLIC_DIR = os.path.join(config.ROOT, "site", "coins")
 TEST_DIR = os.path.join(config.PRIVATE, "site-test", "coins")
 
 
+def seal_entry(job_id: str) -> dict:
+    for path in (config.SEALS_PATH, os.path.join(config.PRIVATE, "seals-test.json")):
+        if os.path.exists(path):
+            with open(path) as fh:
+                entry = json.load(fh).get(job_id)
+            if entry:
+                return entry
+    return {}
+
+
+def fee_mode(job_id: str, k: int, network: str | None) -> str:
+    """RULE.md 7/8: the main token (slice 0 of the main pool) buys back and burns; every other mainnet coin is Holder Rewards."""
+    if seal_entry(job_id).get("mainPool") and k == 0:
+        return "main-token"
+    return "holder-rewards" if network == "mainnet" else "creator (devnet test: Holder Rewards is off on devnet)"
+
+
 def make_proof(db, job_id: str, k: int, allow_unlaunched: bool = False) -> dict:
     job = pooldb.job(db, job_id)
     slot = db.execute("SELECT * FROM slots WHERE job_id = ? AND slice_index = ?", (job_id, k)).fetchone()
@@ -51,7 +68,8 @@ def make_proof(db, job_id: str, k: int, allow_unlaunched: bool = False) -> dict:
         "drand": {"chain": rule.DRAND_CHAIN_HASH, "round": job["drand_round"],
                   "randomness": job["drand_randomness"], "signature": job["drand_signature"]},
         "launch": {"network": slot["launch_network"], "signature": slot["launch_sig"], "at": slot["launched_utc"]},
-        "fees": "holder-rewards" if slot["launch_network"] == "mainnet" else "creator (devnet test: Holder Rewards is off on devnet)",
+        "fees": fee_mode(job_id, k, slot["launch_network"]),
+        **({"burner": seal_entry(job_id).get("burner")} if fee_mode(job_id, k, slot["launch_network"]) == "main-token" else {}),
     }
 
 
@@ -105,7 +123,7 @@ def layout(title: str, body: str, root: str, description: str) -> str:
 <footer><a class="wordmark" href="{root}index.html">{wordmark()}</a>
 <p>Ordinary Solana tokens on pump.fun. The quantum part is where each mint address's randomness came from: IBM Quantum
 hardware, sealed on Solana before use, mixed with a public drand beacon.</p>
-<p>mints measured from real qubits · creator fees to holders{(' · <a href="' + esc(repo) + '/blob/main/RULE.md">RULE.md</a>') if repo else ''}</p></footer>
+<p>mints measured from real qubits · coins: creator fees to holders · main token: buyback + burn{(' · <a href="' + esc(repo) + '/blob/main/RULE.md">RULE.md</a>') if repo else ''}</p></footer>
 </div>
 <script>document.querySelectorAll('.copy').forEach(b=>b.onclick=()=>{{navigator.clipboard.writeText(b.parentElement.innerText.replace(/^copy\\s*/,'').trim());b.textContent='copied';setTimeout(()=>b.textContent='copy',1400)}})</script>
 </body></html>
@@ -138,6 +156,7 @@ def coin_rows(proofs: list[dict], root: str) -> str:
     for p in proofs:
         net = p["launch"].get("network") or "devnet"
         badge = ('<span class="pill lime">Holder Rewards</span>' if p["fees"] == "holder-rewards"
+                 else '<span class="pill lime">Main token · buyback + burn</span>' if p["fees"] == "main-token"
                  else f'<span class="pill warn">{esc(net)} test</span>')
         out.append(f'<a class="coin" href="{root}coins/{esc(p["mint"])}/index.html"><span class="sym">{esc(p.get("symbol") or "?")}</span>'
                    f'<span class="addr">{mint_html(p["mint"])}</span>{badge}</a>')
@@ -159,7 +178,8 @@ def index_page(proofs: list[dict]) -> str:
     <p class="eyebrow lime"><span class="dot"></span>The quantum launchpad</p>
     <h1>Memecoins, measured into <span class="lime">existence.</span></h1>
     <p class="lede">Every mint address is born from real qubits: put in superposition, measured on IBM Quantum hardware,
-    sealed on Solana. Creator fees go to holders. Verify every launch.</p>
+    sealed on Solana. Launched coins pay their creator fees to their holders; the main token's buy it back and burn it.
+    Verify every launch.</p>
     <div class="actions"><a class="btn primary" href="launch/">Launch a coin</a><a class="btn" href="#coins">See the coins</a><a class="btn" href="#verify">Verify</a></div>
   </div>
   {circuit(bits8, caption)}
@@ -194,7 +214,7 @@ def index_page(proofs: list[dict]) -> str:
       beacon, then bits → seed → an address ending in <code>…{esc(rule.SUFFIX)}</code>.</p></div></div>
     <div class="step final"><span class="n">04</span><div><h3>Verify</h3><p>Run one Python script. Get <span class="match">MATCH</span>.</p></div></div>
   </div>
-  <div class="tagline"><span>Holder Rewards · fees to holders</span><span>{esc(config.NAME)}</span></div>
+  <div class="tagline"><span>Holder Rewards for coins · buyback + burn for the main token</span><span>{esc(config.NAME)}</span></div>
 </section>
 
 <section id="coins">
@@ -242,7 +262,7 @@ fetch("/api/burns").then(r => r.ok ? r.json() : null).then(d => {{
 </section>
 </main>"""
     return layout(f"{config.NAME} · the quantum launchpad", body, "",
-                  "Memecoins whose mint addresses are measured on IBM Quantum hardware. Creator fees go to holders. Verify every launch.")
+                  "Memecoins whose mint addresses are measured on IBM Quantum hardware. Coins pay creator fees to holders; the main token buys back and burns. Verify every launch.")
 
 
 def launch_page() -> str:
@@ -288,9 +308,10 @@ def launch_page() -> str:
 
 def page(proof: dict) -> str:
     net = proof["launch"].get("network") or proof["seal"].get("network")
-    mint, holder = proof["mint"], proof["fees"] == "holder-rewards"
+    mint, holder, main = proof["mint"], proof["fees"] == "holder-rewards", proof["fees"] == "main-token"
     site = (config.PROJECT.get("siteUrl") or "").rstrip("/")
     badges = ['<span class="pill lime">Holder Rewards · creator fees to holders</span>' if holder
+              else '<span class="pill lime">Main token · creator fees buy it back and burn it</span>' if main
               else f'<span class="pill warn">{esc(net)} test · creator fees (Holder Rewards is off on devnet)</span>']
     if proof["job"]["dryRun"]:
         badges.append('<span class="pill warn">simulator bits · not quantum hardware</span>')
@@ -308,7 +329,9 @@ def page(proof: dict) -> str:
         ("Submit memo", explorer("tx", proof["job"].get("submitMemo"), proof["seal"]["network"])),
         ("Seal memo", explorer("tx", proof["seal"]["signature"], proof["seal"]["network"])),
         ("Launch tx", explorer("tx", proof["launch"]["signature"], net)),
-        ("Fee mode", ("Holder Rewards: creator is " + esc(rule.holder_rewards_pda(mint))) if holder else esc(proof["fees"])),
+        ("Fee mode", ("Holder Rewards: creator is " + esc(rule.holder_rewards_pda(mint))) if holder
+                     else ("Main token, paired with SOL: creator is the burner " + esc(proof.get("burner") or "")
+                           + "; its creator fees buy it back and burn it") if main else esc(proof["fees"])),
     ]
     table = "".join(f"<tr><td>{k}</td><td class=v>{v}</td></tr>" for k, v in rows)
     body = f"""
@@ -344,7 +367,8 @@ def page(proof: dict) -> str:
 </section>
 </main>"""
     return layout(f"{proof.get('symbol') or 'Coin'} proof · {config.NAME}", body, "../../",
-                  f"Proof that {mint} was derived from IBM quantum hardware output. Creator fees go to holders.")
+                  f"Proof that {mint} was derived from IBM quantum hardware output. "
+                  + ("Its creator fees buy it back and burn it." if main else "Creator fees go to holders." if holder else "Devnet test coin."))
 
 
 def write(proof: dict, public: bool) -> str:

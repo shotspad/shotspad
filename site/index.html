@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>shotspad · the quantum launchpad</title><meta name="description" content="Memecoins whose mint addresses are measured on IBM Quantum hardware. Creator fees go to holders. Verify every launch.">
-<meta property="og:title" content="shotspad · the quantum launchpad"><meta property="og:description" content="Memecoins whose mint addresses are measured on IBM Quantum hardware. Creator fees go to holders. Verify every launch.">
+<title>shotspad · the quantum launchpad</title><meta name="description" content="Memecoins whose mint addresses are measured on IBM Quantum hardware. Coins pay creator fees to holders; the main token buys back and burns. Verify every launch.">
+<meta property="og:title" content="shotspad · the quantum launchpad"><meta property="og:description" content="Memecoins whose mint addresses are measured on IBM Quantum hardware. Coins pay creator fees to holders; the main token buys back and burns. Verify every launch.">
 <meta property="og:image" content="https://shotspad.com/assets/og.png"><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0a0c0f">
 <link rel="icon" type="image/png" href="assets/favicon-32.png"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
@@ -17,7 +17,8 @@
     <p class="eyebrow lime"><span class="dot"></span>The quantum launchpad</p>
     <h1>Memecoins, measured into <span class="lime">existence.</span></h1>
     <p class="lede">Every mint address is born from real qubits: put in superposition, measured on IBM Quantum hardware,
-    sealed on Solana. Creator fees go to holders. Verify every launch.</p>
+    sealed on Solana. Launched coins pay their creator fees to their holders; the main token's buy it back and burn it.
+    Verify every launch.</p>
     <div class="actions"><a class="btn primary" href="launch/">Launch a coin</a><a class="btn" href="#coins">See the coins</a><a class="btn" href="#verify">Verify</a></div>
   </div>
   <div class="circuit"><div class="wire"><span>|0⟩</span><span class="line"></span><span class="gate h">H</span><span class="line"></span><span class="gate m"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l4-7"/></svg></span><span class="dash"></span><span class="bits">11010110</span></div><div class="wire" style="opacity:0.93"><span>|0⟩</span><span class="line"></span><span class="gate h">H</span><span class="line"></span><span class="gate m"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l4-7"/></svg></span><span class="dash"></span><span class="bits">00001111</span></div><div class="wire" style="opacity:0.86"><span>|0⟩</span><span class="line"></span><span class="gate h">H</span><span class="line"></span><span class="gate m"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l4-7"/></svg></span><span class="dash"></span><span class="bits">10100001</span></div><div class="wire" style="opacity:0.79"><span>|0⟩</span><span class="line"></span><span class="gate h">H</span><span class="line"></span><span class="gate m"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l4-7"/></svg></span><span class="dash"></span><span class="bits">01000000</span></div><div class="wire" style="opacity:0.72"><span>|0⟩</span><span class="line"></span><span class="gate h">H</span><span class="line"></span><span class="gate m"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l4-7"/></svg></span><span class="dash"></span><span class="bits">11100011</span></div><div class="wire" style="opacity:0.65"><span>|0⟩</span><span class="line"></span><span class="gate h">H</span><span class="line"></span><span class="gate m"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l4-7"/></svg></span><span class="dash"></span><span class="bits">01100010</span></div><div class="wire" style="opacity:0.58"><span>|0⟩</span><span class="line"></span><span class="gate h">H</span><span class="line"></span><span class="gate m"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l4-7"/></svg></span><span class="dash"></span><span class="bits">10110100</span></div><div class="wire" style="opacity:0.51"><span>|0⟩</span><span class="line"></span><span class="gate h">H</span><span class="line"></span><span class="gate m"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l4-7"/></svg></span><span class="dash"></span><span class="bits">00011010</span></div><p class="caption">qubits 0–7 over shots 0–7 of SHOT, as measured</p></div>
@@ -52,13 +53,13 @@
       beacon, then bits → seed → an address ending in <code>…shot</code>.</p></div></div>
     <div class="step final"><span class="n">04</span><div><h3>Verify</h3><p>Run one Python script. Get <span class="match">MATCH</span>.</p></div></div>
   </div>
-  <div class="tagline"><span>Holder Rewards · fees to holders</span><span>shotspad</span></div>
+  <div class="tagline"><span>Holder Rewards for coins · buyback + burn for the main token</span><span>shotspad</span></div>
 </section>
 
 <section id="coins">
   <p class="eyebrow">Launched</p>
   <h2>Coins</h2>
-  <div id="coin-list"><div class="coins"><a class="coin" href="coins/2XgHMjRwzTh7ywiqVuVS7MY6Fp9xVdnfgcnQoSfGshot/index.html"><span class="sym">SHOT</span><span class="addr">2XgHMjRwzTh7ywiqVuVS7MY6Fp9xVdnfgcnQoSfG<b>shot</b></span><span class="pill lime">Holder Rewards</span></a></div></div>
+  <div id="coin-list"><div class="coins"><a class="coin" href="coins/2XgHMjRwzTh7ywiqVuVS7MY6Fp9xVdnfgcnQoSfGshot/index.html"><span class="sym">SHOT</span><span class="addr">2XgHMjRwzTh7ywiqVuVS7MY6Fp9xVdnfgcnQoSfG<b>shot</b></span><span class="pill lime">Main token · buyback + burn</span></a></div></div>
 </section>
 <script>
 // Coins launched since this page was built, straight from the launchpad.
@@ -105,7 +106,7 @@ python3 verify/verify_token.py proof.json --full   <span class="c"># also proves
 <footer><a class="wordmark" href="index.html">shots<span>pad</span></a>
 <p>Ordinary Solana tokens on pump.fun. The quantum part is where each mint address's randomness came from: IBM Quantum
 hardware, sealed on Solana before use, mixed with a public drand beacon.</p>
-<p>mints measured from real qubits · creator fees to holders · <a href="https://github.com/shotspad/shotspad/blob/main/RULE.md">RULE.md</a></p></footer>
+<p>mints measured from real qubits · coins: creator fees to holders · main token: buyback + burn · <a href="https://github.com/shotspad/shotspad/blob/main/RULE.md">RULE.md</a></p></footer>
 </div>
 <script>document.querySelectorAll('.copy').forEach(b=>b.onclick=()=>{navigator.clipboard.writeText(b.parentElement.innerText.replace(/^copy\s*/,'').trim());b.textContent='copied';setTimeout(()=>b.textContent='copy',1400)})</script>
 </body></html>
