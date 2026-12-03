@@ -1,0 +1,11 @@
+# Unused slices are future mint private keys. Never commit anything in here.
+private/
+*.keypair.json
+*.b58
+.env
+.env.*
+
+.venv/
+__pycache__/
+*.pyc
+node_modules/
